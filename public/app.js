@@ -114,7 +114,7 @@ function showJob(id) {
   const log = h('div', { class: 'progress' });
   const bar = h('div');
   const head = h('h1', {}, 'Investigating...');
-  const sub = h('p', { class: 'muted' }, 'A fresh token takes about 10 to 20 minutes on public Solana RPC, less with a dedicated RPC key. Each step below is a real batch of API calls; you can leave this page and come back to the case later.');
+  const sub = h('p', { class: 'muted' }, 'A fresh token takes 30 to 100 minutes on public Solana RPC, less with a dedicated RPC key. Each step below is a real batch of API calls; you can leave this page and come back to the case later.');
   $app.replaceChildren(h('div', { class: 'card' }, head, sub, h('div', { class: 'bar' }, bar), log));
   const started = Date.now();
   const weights = { token: 2, trades: 10, ledger: 12, select: 14, funding: 60, sweep: 90, analyze: 94, memo: 97, done: 100, complete: 100 };

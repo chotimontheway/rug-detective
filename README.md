@@ -6,7 +6,7 @@ Paste a token address. Rug Detective pulls every trade from the CoinGecko API, i
 
 Built for the Long Tail hackathon (AI Agents track).
 
-**Live demo:** https://rug-detective-weld.vercel.app (paste any Solana token address; a fresh investigation takes 10 to 30 minutes, saved cases open at once)
+**Live demo:** https://rug-detective-weld.vercel.app (paste any Solana token address; a fresh investigation takes 30 to 100 minutes on public Solana RPC, saved cases open at once)
 
 | | |
 |---|---|
@@ -109,7 +109,7 @@ Keys are read on the server only and never sent to the browser. The web app limi
 
 ## Hosting the live demo
 
-An investigation runs 10 to 30 minutes and keeps a disk cache, more than a serverless function allows. So the live demo is split: Vercel serves the front end and passes every `/api` call to the Node server running on a small VPS, where the investigations, the queue and the caches live.
+An investigation runs 30 to 100 minutes on public RPC (TWIN took 99 minutes on the VPS) and keeps a disk cache, more than a serverless function allows. So the live demo is split: Vercel serves the front end and passes every `/api` call to the Node server running on a small VPS, where the investigations, the queue and the caches live.
 
 ```
 # on the server
