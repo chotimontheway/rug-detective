@@ -1,0 +1,73 @@
+[   0s] token    Reading token, pools and launchpad data from CoinGecko
+[   0s] trades   Pulling every trade from CoinGecko (anomalous trades included)
+[   1s] trades   32520 trades in 119 CoinGecko calls
+[   2s] ledger   Building the trade ledger
+[   2s] select   Tracing 272 wallets: dev, launch buyers, dump sellers, top earners, whales and a random sample of 60 small wallets
+[   2s] funding  Funding traced for 10 of 272 wallets
+[   3s] funding  Funding traced for 20 of 272 wallets
+[   3s] funding  Funding traced for 30 of 272 wallets
+[   3s] funding  Funding traced for 40 of 272 wallets
+[   3s] funding  Funding traced for 50 of 272 wallets
+[   3s] funding  Funding traced for 60 of 272 wallets
+[   3s] funding  Funding traced for 70 of 272 wallets
+[   4s] funding  Funding traced for 80 of 272 wallets
+[   4s] funding  Funding traced for 90 of 272 wallets
+[   4s] funding  Funding traced for 100 of 272 wallets
+[   4s] funding  Funding traced for 110 of 272 wallets
+[  51s] funding  Funding traced for 120 of 272 wallets
+[  77s] funding  Funding traced for 130 of 272 wallets
+[ 104s] funding  Funding traced for 140 of 272 wallets
+[ 131s] funding  Funding traced for 150 of 272 wallets
+[ 171s] funding  Funding traced for 160 of 272 wallets
+[ 203s] funding  Funding traced for 170 of 272 wallets
+[ 221s] funding  Funding traced for 180 of 272 wallets
+[ 221s] funding  Funding traced for 190 of 272 wallets
+[ 221s] funding  Funding traced for 200 of 272 wallets
+[ 226s] funding  Funding traced for 210 of 272 wallets
+[ 270s] funding  Funding traced for 220 of 272 wallets
+[ 360s] funding  Funding traced for 230 of 272 wallets
+[ 438s] funding  Funding traced for 240 of 272 wallets
+[ 475s] funding  Funding traced for 250 of 272 wallets
+[ 496s] funding  Funding traced for 260 of 272 wallets
+[ 527s] funding  Funding traced for 270 of 272 wallets
+[ 532s] funding  Funding traced for 272 of 272 wallets
+[ 573s] sweep    Followed the money out of 10 of 140 wallets
+[ 608s] sweep    Followed the money out of 20 of 140 wallets
+[ 652s] sweep    Followed the money out of 30 of 140 wallets
+[ 694s] sweep    Followed the money out of 40 of 140 wallets
+[ 736s] sweep    Followed the money out of 50 of 140 wallets
+[ 780s] sweep    Followed the money out of 60 of 140 wallets
+[ 801s] sweep    Followed the money out of 70 of 140 wallets
+[ 801s] sweep    Followed the money out of 80 of 140 wallets
+[ 801s] sweep    Followed the money out of 90 of 140 wallets
+[ 801s] sweep    Followed the money out of 100 of 140 wallets
+[ 802s] sweep    Followed the money out of 110 of 140 wallets
+[ 802s] sweep    Followed the money out of 120 of 140 wallets
+[ 802s] sweep    Followed the money out of 130 of 140 wallets
+[ 812s] sweep    Followed the money out of 140 of 140 wallets
+[ 812s] analyze  Grouping wallets and testing the evidence
+[ 812s] memo     Writing the case memo
+[ 812s] done     Case written: Coordinated rug: the dev and the dumpers are one operator
+
+pup (pup)  FyGDTJSS1U6F3kgiAxZZAppF1XyzoByg4gTPMcADpump
+VERDICT: Coordinated rug: the dev and the dumpers are one operator [proven]
+
+- [proven] Who paid the dev wallet: The dev wallet Himcqf2Y1CBLbuMWRJNf9XCC2jPht1YrX9Jw5uvyXh2N received 24.73 SOL from Df8CJQR7fUTYAQSQwtsgUDs5b6JWNULzwhJJXDCJkdya through 1 pass-through relay wallet, 93 s before the token was created.
+
+- [proven] One funding source behind 174 trading wallets: 174 of the traced wallets were funded by Df8CJQR7fUTYAQSQwtsgUDs5b6JWNULzwhJJXDCJkdya, 174 of them through pass-through relay wallets. 60 were funded before launch, and 60 within a single minute. Median time from funding to first buy: 97 s. The dev wallet is one of them. Why this level: 174 wallets were funded through pass-through relays and 127 sent their SOL back to the same addresses.
+
+- [proven] Supply held at launch: Up to 17:01:57 UTC the wallets of this group held as much as 54% of the supply at once (net of their own sells, peak at 17:00:44 UTC) and still held 41.8% when the token left the bonding curve.
+
+- [proven] 75 wallets sold within 1 s: At 17:50:09 UTC 75 wallets sold 15.2% of the supply for 298.3 SOL within 1 seconds; market cap went from $428.1k to $3.5k. 64 of these sellers belong to the funding group above.
+
+- [info] Dump trades hidden by default: CoinGecko marks 58 of the 86 trades in the largest dump as anomalous and leaves them out unless include_anomalous=true is passed. Without them the dump shows 55.91 SOL of selling instead of 298.3 SOL. This agent always includes them.
+
+- [proven] Creator fees claimed: The dev wallet claimed 207.4 SOL of creator fees in 4 claims; the first, 200.8 SOL, at 17:50:32 UTC 23 s after the dump.
+
+- [proven] Money sent back to the funder: 127 wallets of the group sent 1206.8 SOL back to the group's own addresses after selling, 127 of them through pass-through relay wallets.
+
+- [proven] What the group made: Trading result of the group: 1059.6 SOL received from sells against 407.8 SOL spent on buys, net 651.8 SOL, plus 207.4 SOL of creator fees: 859.2 SOL in total (about $58.3k at the current SOL price of $68). Only SOL-paired trades are counted; fees and tips are not subtracted.
+
+- [likely] Where the small-wallet volume came from: 5411 small wallets (6 trades or fewer) first traded between 17:01:57 UTC and 17:50:09 UTC and made 79.5% of that period's volume. In a random sample of 60, 48 were funded from a proven or likely group: about 4329 wallets in total (95% range 3691 to 4771).
+
+Usage: {"coingeckoCalls":5,"rpcCalls":2333,"heliusCredits":0,"rpcMode":"public","seconds":812}

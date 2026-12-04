@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rug Detective: on-chain investigations of Solana token crashes</title>
+  <meta name="description" content="An agent that investigates Solana token crashes with CoinGecko on-chain data and Solana RPC, and backs every claim with transactions.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/">Rug Detective<span>Solana token forensics</span></a>
+    <form class="search" id="search">
+      <input id="mint" name="mint" placeholder="Paste a Solana token address" autocomplete="off" spellcheck="false" aria-label="Solana token address">
+      <button class="btn" type="submit">Investigate</button>
+    </form>
+    <div class="status-line" id="status"></div>
+  </header>
+  <main id="app"></main>
+  <footer>
+    On-chain data powered by <a href="https://www.geckoterminal.com" rel="noopener">GeckoTerminal</a> through the <a href="https://www.coingecko.com/en/api" rel="noopener">CoinGecko API</a>; transactions verified on Solana RPC.
+    Findings describe on-chain behaviour; they are not financial advice.
+  </footer>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

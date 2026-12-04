@@ -1,0 +1,2 @@
+import { rpc } from './lib.mjs';
+for (const a of process.argv.slice(2)) { const i = await rpc('getAccountInfo', [a, { encoding: 'jsonParsed' }]); const s = await rpc('getSignaturesForAddress', [a, { limit: 1000 }]); console.log(a, 'owner', i?.value?.owner, 'exec', i?.value?.executable, 'SOL', ((i?.value?.lamports || 0) / 1e9).toFixed(2), 'sigs', s.length, 'span min', s.length ? ((s[0].blockTime - s.at(-1).blockTime) / 60).toFixed(0) : ''); }

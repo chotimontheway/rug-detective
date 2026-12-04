@@ -1,0 +1,22 @@
+{
+  "name": "rug-detective",
+  "version": "1.0.0",
+  "description": "An agent that investigates Solana token crashes with CoinGecko on-chain data and Solana RPC, and shows every claim with the transactions behind it.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "investigate": "node src/cli.mjs",
+    "watch": "node src/watch.mjs",
+    "mcp": "node src/mcp.mjs",
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  }
+}
