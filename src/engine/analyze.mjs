@@ -60,12 +60,16 @@ export function buildGroups({ roles, funding, sweeps, L, launchT, headActivity =
     const roleCount = {};
     for (const r of ROLE_ORDER) roleCount[r] = members.filter(w => roles.get(w).has(r)).length;
 
-    // evidence rules (conservative): exchanges fund many wallets directly, never through pass-through
-    // relays, and do not get the same money back through such relays minutes later
+    // evidence rules (conservative): exchanges fund many wallets directly and do not get the same
+    // money back through pass-through relays minutes later. A very busy source (an exchange hot
+    // wallet pays out a withdrawal every few seconds) can still look like relays or a funding burst,
+    // because people withdraw and forward the same amount to a trading wallet, so with a busy source
+    // only the round trip counts.
     let level = 'weak';
     const why = [];
     if (relayFunded.length >= 3 && returned.length >= 3) { level = 'proven'; why.push(`${relayFunded.length} wallets were funded through pass-through relays and ${returned.length} sent their SOL back to the same addresses`); }
     else if (devIn && returned.some(r => roles.get(r.w).has('dev')) && relayFunded.length >= 2) { level = 'proven'; why.push('the dev wallet was funded by this source and sent its SOL back to it'); }
+    else if (headBusy) why.push(`the shared source is a very busy address (${act.n} transactions in ${Math.max(1, Math.round(act.spanSec / 60))} min, like an exchange hot wallet); withdrawing from it does not link wallets`);
     else if (relayFunded.length >= 3) { level = 'likely'; why.push(`${relayFunded.length} wallets were funded through pass-through relays from the same source`); }
     else if (burst >= 5) { level = 'likely'; why.push(`${burst} wallets were funded by the same source within 60 seconds`); }
     else if (members.length >= 5 && !headBusy) { level = 'likely'; why.push(`${members.length} wallets were funded by the same ordinary wallet`); }

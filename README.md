@@ -47,12 +47,12 @@ The sell bursts were also recounted straight from each pool's transactions on ch
 | Level | Rule |
 |---|---|
 | Proven | at least 3 wallets funded through pass-through relays **and** at least 3 that sent their SOL back to the same addresses after selling; or the dev wallet funded by the source and sending its SOL back to it, with at least 2 relay-funded members |
-| Likely | at least 3 wallets funded through relays from one source, or at least 5 funded by one source within 60 seconds, or at least 5 funded by one ordinary (not busy) wallet |
+| Likely | at least 3 wallets funded through relays from one source, or at least 5 funded by one source within 60 seconds, or at least 5 funded by one ordinary wallet; none of these count when the source is very busy (1,000 transactions in under 6 hours, like an exchange hot wallet) |
 | Weak | only a shared funder. Exchanges fund many unrelated wallets directly, so this alone proves nothing |
 
 Exchanges pay withdrawals straight from hot wallets; they do not route each one through a pass-through wallet that forwards the exact amount minutes later, and they do not get the same money back from those wallets after a sell. That round trip is what "proven" requires.
 
-Only SOL the sender signed for counts as funding. Program accounts pay out without a signature of their own: pump.fun's `DistributeFeeToHolders` pays dozens of holders of another token in one batch, and those payouts first made the watch mode call Moo Suzy (`GzheoRy2WDYmQpGeUmzAueawfJ6JxYuShh6yCaEopump`) "likely coordinated". With the rule the group is gone and the case reads as a sell burst with unlinked sellers; pup and the other cases kept their verdicts.
+Only SOL the sender signed for counts as funding. Program accounts pay out without a signature of their own: pump.fun's `DistributeFeeToHolders` pays dozens of holders of another token in one batch, and those payouts first made the watch mode call Moo Suzy (`GzheoRy2WDYmQpGeUmzAueawfJ6JxYuShh6yCaEopump`) "likely coordinated". With the rule the group is gone and the case reads as a sell burst with unlinked sellers. The next watch case, QC (`3v1zS9g7Uzt32tTmt6rPcH2abumx6U1S3RdhRGcUpump`), showed the second trap: its "source" held 424,311 SOL and paid a withdrawal every few seconds, and people who withdraw and forward the same amount to a trading wallet look like relays. So a busy source now links wallets only through the round trip. pup kept its verdict (its money came back to the same addresses), and so did the other cases.
 
 ## How the CoinGecko API is used
 

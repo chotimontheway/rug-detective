@@ -27,14 +27,25 @@ test('a shared busy funder alone stays weak (it can be an exchange)', () => {
   assert.equal(g[0].level, 'weak');
 });
 
-test('many wallets funded in the same minute are likely coordinated', () => {
+test('many wallets funded in the same minute by a quiet source are likely coordinated', () => {
   const ws = ['A', 'B', 'C', 'D', 'E'];
   const R = roles(ws.map(w => [w, ['early']]));
-  const funding = new Map(ws.map((w, i) => [w, fund('CEX', [], 1000 + i * 5)]));
-  const headActivity = new Map([['CEX', { n: 1000, spanSec: 60 }]]);
+  const funding = new Map(ws.map((w, i) => [w, fund('SRC', [], 1000 + i * 5)]));
+  const headActivity = new Map([['SRC', { n: 40, spanSec: 86400 }]]);
   const g = buildGroups({ roles: R, funding, sweeps: new Map(), L, launchT: 1500, headActivity });
   assert.equal(g[0].level, 'likely');
   assert.equal(g[0].burst, 5);
+});
+
+test('withdrawals from a very busy source, even forwarded through relays, stay weak', () => {
+  // an exchange hot wallet: people withdraw and forward the same amount to a trading wallet
+  const ws = ['A', 'B', 'C', 'D', 'E'];
+  const R = roles(ws.map(w => [w, ['early']]));
+  const funding = new Map(ws.map((w, i) => [w, fund('CEX', ['r' + i], 1000 + i * 5)]));
+  const headActivity = new Map([['CEX', { n: 1000, spanSec: 4447 }]]);
+  const g = buildGroups({ roles: R, funding, sweeps: new Map(), L, launchT: 1500, headActivity });
+  assert.equal(g[0].level, 'weak');
+  assert.equal(g[0].headBusy, true);
 });
 
 test('volume sample counts wallets whose funding leads into a strong group', () => {
