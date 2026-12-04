@@ -6,7 +6,7 @@ Paste a token address. Rug Detective pulls every trade from the CoinGecko API, i
 
 Built for the Long Tail hackathon (AI Agents track).
 
-**Live demo:** https://rug-detective-weld.vercel.app (paste any Solana token address; a fresh investigation takes 30 to 100 minutes on public Solana RPC, saved cases open at once)
+**Live demo:** https://rug-detective-weld.vercel.app (paste any Solana token address; a fresh investigation takes about 2 minutes, saved cases open at once; watch mode runs there every 4 hours and adds the crashed tokens it finds to the home page)
 
 | | |
 |---|---|
@@ -28,6 +28,8 @@ pup (`FyGDTJSS1U6F3kgiAxZZAppF1XyzoByg4gTPMcADpump`) launched on pump.fun on 202
 The second shipped case shows the other side. PLATO (`DpcJdsauLci4kakFX5E5C7bisptCoMVmpch3weJFpump`) also fell 95.6% from its peak, but as a slow slide, not a dump: no second meets the dump rule, most traced wallets paid with SOL they already held, and the biggest shared funder is a very busy service address. The agent reports "No coordinated group found in the wallets checked" and says what it could not check. It does not call every crash a rug.
 
 The pup case was first traced by hand (scripts in `research/scripts`). The agent reproduces the manual figures (dev net +13.6 SOL from trading, 88 launch buyers +172 SOL) and goes further: 24 of the 25 top earners of the token belong to the same group.
+
+The sell bursts were also recounted straight from each pool's transactions on chain, without CoinGecko (`research/scripts/check-burst.mjs`): OpenFile 36 sellers, 8.38% of supply, 31.5 SOL (agent: 36, 8.38%, 31.3 SOL); TWIN 6.48% of supply, 42.5 SOL (agent: 6.55%, 42.8 SOL); FAILCoin 3.57%, 31.5 SOL (agent: 3.74%, 33.0 SOL). Seller counts differ by a few (TWIN 20 against 23, FAILCoin 12 against 16) where a trading bot signs trades for its users, because CoinGecko counts the signer.
 
 ## How it works
 
@@ -71,14 +73,14 @@ CoinGecko attributes a trade to the wallet that signed it and does not cover SOL
 
 - `getSignaturesForAddress` with `before` set to the first buy's signature: the transactions right before a buy, without paging through the wallet's whole history; with `until` set to the last sell: the transactions right after it.
 - `getTransaction` (jsonParsed, `maxSupportedTransactionVersion: 1`): SOL and token balance changes of each account, signers, and program logs (`CollectCreatorFee`, `CollectCoinCreatorFee` for pump.fun creator fees).
-- With a Helius key, `getTransactionsForAddress` returns those transactions in one call; if it fails the agent falls back to the two standard methods.
+- With a Helius key, `getTransactionsForAddress` (full transactions, filtered by slot and status) returns the transactions before or after an anchor in one call; if it fails the agent falls back to the two standard methods. The live demo runs this way.
 
 Endpoints are chosen by what they answer correctly. `solana-rpc.publicnode.com` keeps only about two days of address history and silently returns fewer signatures than exist, so it is used for `getTransaction` only. `api.mainnet-beta.solana.com` has full history but allows about 10 calls per method per 10 seconds (its `x-ratelimit-method-limit` header), so each method gets its own limiter. Every transaction and every history lookup is cached on disk; re-running a case costs no RPC calls.
 
 ## Agent modes
 
 - **Web app** (`npm start`): paste an address, watch the investigation step by step, read the case.
-- **Watch mode** (`WATCH=1`): every 30 minutes it asks CoinGecko for crashed new pools and investigates up to 2 new ones per run, on its own.
+- **Watch mode** (`WATCH=1`): every 30 minutes (live demo: every 4 hours) it asks CoinGecko for crashed new pools and investigates up to 2 new ones per run (live demo: 1), on its own. It pauses for the month once `WATCH_CREDIT_CAP` Helius credits are used, so requests from people always have room.
 - **MCP server** (`npm run mcp`): tools `investigate_token`, `get_case`, `get_wallet`, `list_cases`, `trace_wallet_funding` for Claude Desktop, Claude Code or any MCP client:
   ```
   claude mcp add rug-detective -- node /path/to/rug-detective/src/mcp.mjs
@@ -109,7 +111,7 @@ Keys are read on the server only and never sent to the browser. The web app limi
 
 ## Hosting the live demo
 
-An investigation runs 30 to 100 minutes on public RPC (TWIN took 99 minutes on the VPS) and keeps a disk cache, more than a serverless function allows. So the live demo is split: Vercel serves the front end and passes every `/api` call to the Node server running on a small VPS, where the investigations, the queue and the caches live.
+An investigation runs about 2 minutes with a Helius key (30 to 100 minutes on public RPC) and keeps a disk cache, more than a serverless function allows. So the live demo is split: Vercel serves the front end and passes every `/api` call to the Node server running on a small VPS, where the investigations, the queue and the caches live.
 
 ```
 # on the server
@@ -128,15 +130,16 @@ Without `--api` the build is a static copy of the saved cases with no backend. N
 
 ## Cost and limits of one case
 
-Measured on PLATO (`DpcJdsauLci4kakFX5E5C7bisptCoMVmpch3weJFpump`, 15,802 trades, 224 wallets traced), a token the agent had never seen, on public Solana RPC:
+Measured on tokens the agent had never seen: PLATO (`DpcJdsauLci4kakFX5E5C7bisptCoMVmpch3weJFpump`, 15,802 trades, 224 wallets traced) on public RPC, and TWIN (`G5qsRcW6wXui5gj1SRYZ7JsTTzfb4pjCEVuFbsnDpump`, 14,236 trades, 200 wallets traced) on public RPC and with a free Helius key:
 
 | | CoinGecko API | Solana RPC | Time |
 |---|---|---|---|
-| Fresh token, public RPC | 67 calls (63 of them for trades) | about 7,200 calls: 640 address history lookups and 6,524 transactions | 28 min |
+| Fresh token, public RPC (PLATO) | 67 calls (63 of them for trades) | about 7,200 calls: 640 address history lookups and 6,524 transactions | 28 min |
+| Fresh token, public RPC (TWIN, on the VPS) | 58 calls | 12,000 calls (the per-case budget; 6 wallet traces skipped) | 99 min |
+| Fresh token, Helius free plan (TWIN) | 62 calls | 616 `getTransactionsForAddress` calls, 6,110 credits | 2 min 13 s |
 | Same token again | 0 to 6 calls (finished trade windows are cached) | only what is not cached yet | seconds to a few minutes |
-| With a Helius key (estimate) | same | about 640 `getTransactionsForAddress` calls, about 6,400 credits | not measured yet |
 
-What sets the pace is public Solana RPC, not CoinGecko: `api.mainnet-beta.solana.com` allows about one history lookup per second. CoinGecko's Analyst plan (500 calls a minute, 500,000 a month) covers thousands of cases a month; the app keeps itself under 400 calls a minute and stops at `CG_MONTHLY_CAP`. A free Helius plan (10 requests a second, 1M credits a month) would cover about 150 fresh cases a month. The Helius path is written against the documented API but has not been run with a real key yet; if it errors, the agent falls back to the standard methods on its own.
+What sets the pace is public Solana RPC, not CoinGecko: `api.mainnet-beta.solana.com` allows about one history lookup per second. CoinGecko's Analyst plan (500 calls a minute, 500,000 a month) covers thousands of cases a month; the app keeps itself under 400 calls a minute and stops at `CG_MONTHLY_CAP`. A free Helius plan (10 requests a second, 1M credits a month) covers about 160 fresh cases a month at the TWIN rate. Both TWIN runs reached the same findings and verdict.
 
 Guards: one investigation at a time (others queue), a per-IP hourly limit, an RPC budget of 12,000 calls per case (wallets past it are skipped and the case says so), and disk caches for every transaction, history lookup and finished trade window.
 

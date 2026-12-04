@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { config } from './config.mjs';
 import { findCrashedPools } from './coingecko.mjs';
 import { loadCase } from './engine/investigate.mjs';
+import { getUsage } from './util.mjs';
 
 const stateFile = path.join(config.dataDir, 'watch.json');
 const readState = () => { try { return JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch { return { seen: {}, runs: [] }; } };
@@ -16,6 +17,7 @@ export async function watchOnce(enqueue, log = console.error) {
   const s = readState();
   const run = { t: new Date().toISOString(), found: 0, queued: [] };
   try {
+    if (getUsage().credits >= config.watchCreditCap) throw new Error(`paused: ${config.watchCreditCap} Helius credits used this month`);
     const pools = await findCrashedPools();
     run.found = pools.length;
     for (const p of pools) {

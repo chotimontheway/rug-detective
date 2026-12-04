@@ -1,5 +1,5 @@
 // Step 2: turn raw CoinGecko trades into a ledger: per-wallet totals, a market cap series,
-// launch buying, migration, and coordinated sell bursts (many wallets selling in the same seconds).
+// launch buying, migration, and sell bursts (many wallets selling in the same seconds).
 import { WSOL } from '../config.mjs';
 import { median, sum } from '../util.mjs';
 

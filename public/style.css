@@ -115,6 +115,8 @@ tr:hover td { background: var(--surface-2); }
 .more:empty { display: none; }
 
 .progress { display: grid; gap: 6px; font-size: 14px; }
+.wait { margin: 4px 0 8px; font-weight: 600; }
+.wait:empty { display: none; }
 .progress .row { display: flex; gap: 10px; }
 .progress .row .t { color: var(--ink-2); width: 56px; flex: none; font-variant-numeric: tabular-nums; }
 .bar { height: 6px; background: var(--surface-2); border-radius: 3px; overflow: hidden; margin: 10px 0; }

@@ -24,6 +24,8 @@ export const config = {
   watch: env.WATCH === '1',
   watchIntervalMin: num(env.WATCH_INTERVAL_MIN, 30),
   watchMaxPerRun: num(env.WATCH_MAX_PER_RUN, 2),
+  // watch mode pauses once this many Helius credits are used in a month, leaving the rest for requests
+  watchCreditCap: num(env.WATCH_CREDIT_CAP, 600000),
   dataDir: path.join(ROOT, 'data'),
 };
 

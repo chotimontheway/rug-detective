@@ -114,8 +114,19 @@ function showJob(id) {
   const log = h('div', { class: 'progress' });
   const bar = h('div');
   const head = h('h1', {}, 'Investigating...');
-  const sub = h('p', { class: 'muted' }, 'A fresh token takes 30 to 100 minutes on public Solana RPC, less with a dedicated RPC key. Each step below is a real batch of API calls; you can leave this page and come back to the case later.');
-  $app.replaceChildren(h('div', { class: 'card' }, head, sub, h('div', { class: 'bar' }, bar), log));
+  const sub = h('p', { class: 'muted' }, 'Each step below is a real batch of API calls; you can leave this page and come back to the case later.');
+  const wait = h('p', { class: 'wait' });
+  $app.replaceChildren(h('div', { class: 'card' }, head, wait, sub, h('div', { class: 'bar' }, bar), log));
+  // the server knows how long recent cases took and how many are ahead of this one
+  const mins = s => s < 90 ? 'about a minute' : `about ${Math.round(s / 60)} minutes`;
+  const poll = () => api(`/api/jobs/${id}`).then(j => {
+    if (j.status === 'queued') wait.textContent = `Waiting in line: ${j.position === 1 ? 'next up' : `${j.position - 1} ahead`}. Expected to finish in ${mins(j.etaSec)}.`;
+    else if (j.status === 'running') wait.textContent = `Expected to finish in ${mins(j.etaSec)} (a case usually takes ${mins(j.typicalSec)}).`;
+    else { wait.textContent = ''; return; }
+    timer = setTimeout(poll, 15000);
+  }).catch(() => { timer = setTimeout(poll, 15000); });
+  let timer = null;
+  poll();
   const started = Date.now();
   const weights = { token: 2, trades: 10, ledger: 12, select: 14, funding: 60, sweep: 90, analyze: 94, memo: 97, done: 100, complete: 100 };
   const es = new EventSource(`/api/jobs/${id}/events`);
@@ -133,6 +144,7 @@ function showJob(id) {
     const row = h('div', { class: 'row' + (e.stage === 'error' ? ' error' : '') }, h('span', { class: 't' }, `${Math.round((e.t - started) / 1000)}s`), h('span', {}, e.message));
     if (last && last.dataset.stage === e.stage && e.total) last.replaceWith(row); else log.append(row);
     row.dataset.stage = e.stage;
+    if (e.stage === 'complete' || e.stage === 'error') { clearTimeout(timer); wait.textContent = ''; }
     if (e.stage === 'complete') { es.close(); api(`/api/jobs/${id}`).then(j => go(`/case/${j.mint}`)); }
     if (e.stage === 'error') { es.close(); head.textContent = 'The investigation stopped'; }
   };

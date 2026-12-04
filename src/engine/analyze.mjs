@@ -231,6 +231,6 @@ export function verdictFor(c) {
     return { level: 'proven', label: main.devIn ? 'Coordinated rug: the dev and the dumpers are one operator' : 'Coordinated dump by one operator', crashed };
   if (main && main.level === 'proven') return { level: 'proven', label: 'One operator controlled many wallets', crashed };
   if (main && main.level === 'likely') return { level: 'likely', label: 'Likely coordinated insiders', crashed };
-  if (crashed && c.market.bursts.length) return { level: 'signal', label: 'Crash with coordinated selling; sellers not linked on chain', crashed };
+  if (crashed && c.market.bursts.length) return { level: 'signal', label: 'Crash with a burst of selling; sellers not linked on chain', crashed };
   return { level: 'none', label: 'No coordinated group found in the wallets checked', crashed };
 }

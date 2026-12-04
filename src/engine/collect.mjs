@@ -3,7 +3,8 @@ import { getToken, getTokenInfo, getTokenPools, getTradesRange, getSolPrice } fr
 
 export async function collect(mint, { windowHours = 24, progress = () => {} } = {}) {
   progress('token', 'Reading token, pools and launchpad data from CoinGecko');
-  const [tok, info, pools] = await Promise.all([getToken(mint), getTokenInfo(mint).catch(() => null), getTokenPools(mint)]);
+  const notFound = e => { if (e.status === 404) throw new Error('CoinGecko knows no Solana token at this address. Paste the token (mint) address, not a pool or wallet address.'); throw e; };
+  const [tok, info, pools] = await Promise.all([getToken(mint).catch(notFound), getTokenInfo(mint).catch(() => null), getTokenPools(mint).catch(notFound)]);
   const a = tok?.data?.attributes;
   if (!a) throw new Error('CoinGecko has no on-chain data for this token on Solana');
   const ia = info?.data?.attributes || {};
