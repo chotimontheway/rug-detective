@@ -182,12 +182,14 @@ export function decode(t, mint = '') {
   return { sig: t.transaction.signatures[0], slot: t.slot, time: t.blockTime, signers, feePayer: keys[0], tokDelta, tokChanged, solDelta, logs: t.meta.logMessages || [] };
 }
 
-// A pure SOL movement into `w` (no token balance of w changed, w did not sign).
+// A pure SOL movement into `w` (no token balance of w changed, w did not sign). The sender must
+// have signed: SOL paid out by a program account (pump.fun DistributeFeeToHolders, creator vaults,
+// reward pools) moves without the sender's signature and is a payout, not funding by a wallet.
 export function inflowTo(d, w) {
   const gain = d.solDelta[w] || 0;
   if (gain < 0.005 || d.signers.includes(w) || d.tokChanged.has(w)) return null;
   const from = Object.entries(d.solDelta).filter(([k, v]) => k !== w && v < 0).sort((a, b) => a[1] - b[1])[0];
-  if (!from) return null;
+  if (!from || !d.signers.includes(from[0])) return null;
   return { from: from[0], to: w, sol: gain, time: d.time, slot: d.slot, sig: d.sig };
 }
 

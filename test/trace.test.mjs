@@ -31,6 +31,13 @@ test('a swap (token balance change) is not counted as funding', () => {
   assert.equal(d.tokDelta.W, undefined); // mint filter not given
 });
 
+test('SOL paid out by a program account that did not sign is not funding', () => {
+  // pump.fun DistributeFeeToHolders: a crank signs, a program-derived vault pays many holders
+  const d = decode(tx({ keys: ['CRANK', 'VAULT', 'W', 'W2'], signers: ['CRANK'], pre: [1e9, 5e9, 0, 0], post: [0.999995e9, 4.9e9, 0.06e9, 0.04e9], logs: ['Program log: Instruction: DistributeFeeToHolders'] }));
+  assert.equal(inflowTo(d, 'W'), null);
+  assert.equal(inflowTo(d, 'W2'), null);
+});
+
 test('token deltas for a mint are summed per owner', () => {
   const d = decode(tx({
     keys: ['W', 'POOL'], pre: [1e9, 0], post: [0.5e9, 0.5e9],

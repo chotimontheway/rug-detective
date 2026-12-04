@@ -52,6 +52,8 @@ The sell bursts were also recounted straight from each pool's transactions on ch
 
 Exchanges pay withdrawals straight from hot wallets; they do not route each one through a pass-through wallet that forwards the exact amount minutes later, and they do not get the same money back from those wallets after a sell. That round trip is what "proven" requires.
 
+Only SOL the sender signed for counts as funding. Program accounts pay out without a signature of their own: pump.fun's `DistributeFeeToHolders` pays dozens of holders of another token in one batch, and those payouts first made the watch mode call Moo Suzy (`GzheoRy2WDYmQpGeUmzAueawfJ6JxYuShh6yCaEopump`) "likely coordinated". With the rule the group is gone and the case reads as a sell burst with unlinked sellers; pup and the other cases kept their verdicts.
+
 ## How the CoinGecko API is used
 
 | Endpoint | Use |
