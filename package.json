@@ -12,7 +12,7 @@
     "investigate": "node src/cli.mjs",
     "watch": "node src/watch.mjs",
     "mcp": "node src/mcp.mjs",
-    "test": "node --test \"test/*.test.mjs\""
+    "test": "node scripts/test.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",

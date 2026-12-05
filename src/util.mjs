@@ -7,6 +7,16 @@ export const sleep = ms => new Promise(r => setTimeout(r, ms));
 export const iso = t => new Date(t * 1000).toISOString().replace('.000Z', 'Z');
 export const isAddress = s => typeof s === 'string' && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s);
 
+// Error text that is safe to show to visitors: no URLs, no keys, short.
+export function safeMessage(e) {
+  let m = String((e && e.message) || e || 'Unknown error');
+  for (const k of [config.cgKey, config.heliusKey, config.anthropicKey, config.rpcUrl, config.adminToken, config.proxySecret]) {
+    if (k && k.length >= 8) m = m.split(k).join('[hidden]');
+  }
+  m = m.replace(/https?:\/\/[^\s'"]+/g, '[url]').replace(/((?:api[-_]?)?key|token|secret)=[^\s&'"]+/gi, '$1=[hidden]');
+  return m.length > 300 ? m.slice(0, 297) + '...' : m;
+}
+
 // Token bucket with a concurrency cap. Rate adapts: halves on a 429, creeps back up on success.
 export class Limiter {
   constructor({ rps, concurrency, minRps = 0.3, name = '' }) {

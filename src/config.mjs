@@ -21,6 +21,17 @@ export const config = {
   anthropicModel: env.ANTHROPIC_MODEL || 'claude-opus-5-5',
   port: num(env.PORT, 8810),
   perIpPerHour: num(env.INVESTIGATIONS_PER_IP_PER_HOUR, 4),
+  // new investigations for the whole server per hour, and how many may wait in line
+  perHour: num(env.INVESTIGATIONS_PER_HOUR, 20),
+  queueMax: num(env.QUEUE_MAX, 10),
+  // requested investigations stop once this many Helius credits are used in a month
+  manualCreditCap: num(env.MANUAL_CREDIT_CAP, 900000),
+  // re-running a saved case needs this token in the x-admin-token header
+  adminToken: env.ADMIN_TOKEN || '',
+  // requests through the Vercel rewrite arrive under /via/<PROXY_SECRET>; only they may name the visitor's IP
+  proxySecret: env.PROXY_SECRET || '',
+  // browser origins allowed to start investigations besides the server's own host
+  allowedOrigins: (env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean),
   watch: env.WATCH === '1',
   watchIntervalMin: num(env.WATCH_INTERVAL_MIN, 30),
   watchMaxPerRun: num(env.WATCH_MAX_PER_RUN, 2),
@@ -30,7 +41,8 @@ export const config = {
 };
 
 export const dirs = {
-  cases: path.join(config.dataDir, 'cases'),
+  // CASES_DIR lets a test run write its cases somewhere else while still using the shared cache
+  cases: env.CASES_DIR ? path.resolve(env.CASES_DIR) : path.join(config.dataDir, 'cases'),
   cache: path.join(config.dataDir, 'cache'),
   tx: path.join(config.dataDir, 'cache', 'tx'),
   cg: path.join(config.dataDir, 'cache', 'cg'),

@@ -4,10 +4,10 @@ import { investigate } from './engine/investigate.mjs';
 import { isAddress } from './util.mjs';
 
 const args = process.argv.slice(2);
-const mint = args.find(a => !a.startsWith('--'));
 const hi = args.indexOf('--hours');
-const hours = hi >= 0 ? +args[hi + 1] : 24;
-if (!isAddress(mint)) { console.error('Usage: node src/cli.mjs <token mint> [--hours 24]'); process.exit(1); }
+const hours = hi >= 0 ? Number(args[hi + 1]) : 24;
+const mint = args.find((a, i) => !a.startsWith('--') && (hi < 0 || i !== hi + 1));
+if (!isAddress(mint) || !Number.isFinite(hours) || hours < 2 || hours > 72) { console.error('Usage: node src/cli.mjs <token mint> [--hours 24]   (hours from 2 to 72)'); process.exit(1); }
 
 const t0 = Date.now();
 const c = await investigate(mint, {

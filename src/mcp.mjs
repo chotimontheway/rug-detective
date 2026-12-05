@@ -49,16 +49,21 @@ server.registerTool('get_case', {
   title: 'Read a saved case',
   description: 'Return the saved investigation of a token, if there is one.',
   inputSchema: { mint: z.string() },
-}, async ({ mint }) => { const c = loadCase(mint); return c ? text(caseSummary(c)) : fail('No saved case for this token. Use investigate_token.'); });
+}, async ({ mint }) => {
+  if (!isAddress(mint)) return fail('Not a Solana address.');
+  const c = loadCase(mint);
+  return c ? text(caseSummary(c)) : fail('No saved case for this token. Use investigate_token.');
+});
 
 server.registerTool('get_wallet', {
   title: 'Wallet details inside a case',
   description: 'Roles, trades, funding trail and outgoing transfers of one wallet that a case traced.',
   inputSchema: { mint: z.string(), wallet: z.string() },
 }, async ({ mint, wallet }) => {
+  if (!isAddress(mint) || !isAddress(wallet)) return fail('Not a Solana address.');
   const c = loadCase(mint);
   if (!c) return fail('No saved case for this token.');
-  const w = c.wallets[wallet];
+  const w = Object.hasOwn(c.wallets, wallet) ? c.wallets[wallet] : null;
   if (!w) return fail('This wallet was not traced in the case.');
   return text(JSON.stringify({ wallet, ...w }, null, 1));
 });
