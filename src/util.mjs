@@ -10,7 +10,7 @@ export const isAddress = s => typeof s === 'string' && /^[1-9A-HJ-NP-Za-km-z]{32
 // Error text that is safe to show to visitors: no URLs, no keys, short.
 export function safeMessage(e) {
   let m = String((e && e.message) || e || 'Unknown error');
-  for (const k of [config.cgKey, config.heliusKey, config.anthropicKey, config.rpcUrl, config.adminToken, config.proxySecret]) {
+  for (const k of [config.cgKey, config.heliusKey, config.anthropicKey, config.rpcUrl, config.adminToken, config.proxySecret, config.sealSecret, config.sealRpcUrl]) {
     if (k && k.length >= 8) m = m.split(k).join('[hidden]');
   }
   m = m.replace(/https?:\/\/[^\s'"]+/g, '[url]').replace(/((?:api[-_]?)?key|token|secret)=[^\s&'"]+/gi, '$1=[hidden]');

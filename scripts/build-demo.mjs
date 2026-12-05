@@ -39,7 +39,7 @@ fs.mkdirSync(path.join(out, 'data', 'cases'), { recursive: true });
 fs.mkdirSync(path.join(out, 'api'), { recursive: true });
 
 // the web app as it is
-for (const f of fs.readdirSync(path.join(root, 'public'))) fs.copyFileSync(path.join(root, 'public', f), path.join(out, f));
+fs.cpSync(path.join(root, 'public'), out, { recursive: true });
 
 if (API) {
   // the self-hosted server answers every /api call, so investigations run for real

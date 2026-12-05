@@ -37,12 +37,20 @@ export const config = {
   watchMaxPerRun: num(env.WATCH_MAX_PER_RUN, 2),
   // watch mode pauses once this many Helius credits are used in a month, leaving the rest for requests
   watchCreditCap: num(env.WATCH_CREDIT_CAP, 600000),
+  // the agent's own wallet, used only to write case seals (SPL Memo); generated on the server with
+  // `npm run seal-keygen` and never copied anywhere else. Empty means cases are not sealed.
+  sealSecret: env.SEAL_SECRET || '',
+  // where seals are sent and read; defaults to the main RPC (Helius or public mainnet)
+  sealRpcUrl: env.SEAL_RPC_URL || '',
+  sealCluster: env.SEAL_CLUSTER || 'mainnet-beta',
   dataDir: path.join(ROOT, 'data'),
 };
 
 export const dirs = {
   // CASES_DIR lets a test run write its cases somewhere else while still using the shared cache
   cases: env.CASES_DIR ? path.resolve(env.CASES_DIR) : path.join(config.dataDir, 'cases'),
+  // SEALS_DIR keeps test seals out of data/seals
+  seals: env.SEALS_DIR ? path.resolve(env.SEALS_DIR) : path.join(config.dataDir, 'seals'),
   cache: path.join(config.dataDir, 'cache'),
   tx: path.join(config.dataDir, 'cache', 'tx'),
   cg: path.join(config.dataDir, 'cache', 'cg'),
