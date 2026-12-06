@@ -7,6 +7,8 @@ import { z } from 'zod';
 import { investigate, loadCase, listCases } from './engine/investigate.mjs';
 import { traceFunding } from './engine/trace.mjs';
 import { isAddress } from './util.mjs';
+import { verifyCase } from './seal.mjs';
+import { agentStatus } from './agent.mjs';
 
 const text = t => ({ content: [{ type: 'text', text: t }] });
 const fail = t => ({ content: [{ type: 'text', text: t }], isError: true });
@@ -54,6 +56,21 @@ server.registerTool('get_case', {
   const c = loadCase(mint);
   return c ? text(caseSummary(c)) : fail('No saved case for this token. Use investigate_token.');
 });
+
+server.registerTool('verify_case', {
+  title: 'Check a case against its seal on Solana',
+  description: 'Read the latest seal transaction of a case from Solana and check that the memo, the agent wallet and the evidence hash match the case as saved now.',
+  inputSchema: { mint: z.string() },
+}, async ({ mint }) => {
+  if (!isAddress(mint)) return fail('Not a Solana address.');
+  try { return text(JSON.stringify(await verifyCase(mint), null, 1)); } catch (e) { return fail(`Verification failed: ${e.message}`); }
+});
+
+server.registerTool('agent_log', {
+  title: 'What the agent did on its own',
+  description: 'The agent wallet and its seals, the recent watch runs with every candidate crash, its score and the reason it was opened or skipped, and the credits used this month.',
+  inputSchema: {},
+}, async () => text(JSON.stringify(await agentStatus(), null, 1)));
 
 server.registerTool('get_wallet', {
   title: 'Wallet details inside a case',

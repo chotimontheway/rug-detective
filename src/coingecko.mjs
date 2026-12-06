@@ -5,21 +5,25 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { config, dirs, WSOL } from './config.mjs';
 import { Limiter, sleep, addUsage, getUsage } from './util.mjs';
+import { currentContext } from './engine/context.mjs';
 
 const BASE = 'https://pro-api.coingecko.com/api/v3';
 const limiter = new Limiter({ rps: config.cgRpm / 60, concurrency: 6, name: 'coingecko' });
 export const cgStats = { calls: 0, cached: 0 };
+// per-investigation counters (see engine/context.mjs)
+const scopeUsage = () => currentContext()?.usage.cg || null;
 
 export class CgError extends Error { constructor(msg, status) { super(msg); this.status = status; } }
 
 export async function cg(p, { cache = false } = {}) {
   if (!config.cgKey) throw new CgError('COINGECKO_API_KEY is not set', 401);
   const file = cache ? path.join(dirs.cg, crypto.createHash('sha1').update(p).digest('hex') + '.json') : null;
-  if (file && fs.existsSync(file)) { cgStats.cached++; return JSON.parse(fs.readFileSync(file, 'utf8')); }
+  if (file && fs.existsSync(file)) { cgStats.cached++; const u = scopeUsage(); if (u) u.cached++; return JSON.parse(fs.readFileSync(file, 'utf8')); }
   if (getUsage().cg >= config.cgMonthlyCap) throw new CgError('Monthly CoinGecko call cap reached (CG_MONTHLY_CAP)', 429);
   for (let i = 0; i < 6; i++) {
     const res = await limiter.run(async () => {
       cgStats.calls++; addUsage('cg');
+      const u = scopeUsage(); if (u) u.calls++;
       try {
         const r = await fetch(BASE + p, { headers: { 'x-cg-pro-api-key': config.cgKey, accept: 'application/json' }, signal: AbortSignal.timeout(30000) });
         const body = await r.json().catch(() => null);

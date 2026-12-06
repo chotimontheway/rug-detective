@@ -9,3 +9,6 @@ research/results/
 data/watch.json
 dist/
 !data/pup-run.log
+.env*
+!.env.example
+data/seals/

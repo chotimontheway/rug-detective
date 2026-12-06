@@ -9,6 +9,8 @@ import { listCases, loadCase } from './engine/investigate.mjs';
 import { enqueue, getJob, publicJob, queueState, activeJob, restoreJobs } from './jobs.mjs';
 import { rpcMode } from './solana.mjs';
 import { startWatcher, watchState } from './watch.mjs';
+import { listSeals, readSnapshot, readSealTx, retryPending, sealingEnabled, isSignature } from './seal.mjs';
+import { agentStatus } from './agent.mjs';
 
 const PUBLIC = path.join(ROOT, 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.webp': 'image/webp', '.jpg': 'image/jpeg' };
@@ -16,7 +18,7 @@ const SECURITY = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
   'x-frame-options': 'DENY',
-  'content-security-policy': "default-src 'self'; img-src 'self' data: https://assets.geckoterminal.com https://coin-images.coingecko.com; style-src 'self'; script-src 'self'; connect-src 'self'",
+  'content-security-policy': "default-src 'self'; img-src 'self' data: https://assets.geckoterminal.com https://coin-images.coingecko.com; style-src 'self'; script-src 'self'; connect-src 'self' https://api.mainnet-beta.solana.com https://api.devnet.solana.com",
 };
 
 const send = (res, code, body, type = 'application/json') => {
@@ -81,6 +83,17 @@ async function readJson(req) {
   try { return body ? JSON.parse(body) : {}; } catch { throw Object.assign(new Error('The request body is not valid JSON'), { status: 400 }); }
 }
 
+// /api/seal/:sig reads a transaction from Solana (cached once final); keep one visitor from looping it
+const sealReads = new Map();
+function sealReadAllowed(ip) {
+  const now = Date.now();
+  const list = (sealReads.get(ip) || []).filter(t => now - t < 60e3);
+  if (list.length >= 30) { sealReads.set(ip, list); return false; }
+  list.push(now); sealReads.set(ip, list);
+  return true;
+}
+setInterval(() => { const now = Date.now(); for (const [ip, list] of sealReads) if (!list.some(t => now - t < 60e3)) sealReads.delete(ip); }, 300e3).unref();
+
 let streams = 0;
 const MAX_STREAMS = 300;
 
@@ -94,6 +107,26 @@ async function handle(req, res) {
     return send(res, 200, { rpcMode: rpcMode(), month: u.month, coingeckoCalls: u.cg, coingeckoCap: config.cgMonthlyCap, rpcCalls: u.rpc, heliusCredits: u.credits, queue: queueState(), watch: watchState(), memo: config.anthropicKey ? 'claude' : 'template' });
   }
   if (p === '/api/cases' && req.method === 'GET') return send(res, 200, listCases());
+  if (p === '/api/agent' && req.method === 'GET') return send(res, 200, await agentStatus());
+  let s = p.match(/^\/api\/cases\/([^/]+)\/seals$/);
+  if (s) {
+    if (!isAddress(s[1])) return send(res, 400, { error: 'That is not a Solana token address' });
+    return send(res, 200, listSeals(s[1]));
+  }
+  s = p.match(/^\/api\/seals\/([^/]+)\/([0-9a-f]{64})(?:\.json)?$/);
+  if (s) {
+    const buf = isAddress(s[1]) ? readSnapshot(s[1], s[2]) : null;
+    if (!buf) return send(res, 404, { error: 'No sealed evidence file with this hash' });
+    // the exact sealed bytes, never parsed and written again (that would change the hash)
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'public, max-age=31536000, immutable', 'content-disposition': `inline; filename="rug-detective-${s[1]}-${s[2]}.json"`, ...SECURITY });
+    return res.end(buf);
+  }
+  s = p.match(/^\/api\/seal\/([^/]+)$/);
+  if (s) {
+    if (!isSignature(s[1])) return send(res, 400, { error: 'That is not a Solana transaction signature' });
+    if (!sealReadAllowed(clientIp(req, proxied))) return send(res, 429, { error: 'Too many seal checks; please wait a minute' });
+    return send(res, 200, await readSealTx(s[1]));
+  }
   let m = p.match(/^\/api\/cases\/([^/]+)$/);
   if (m) {
     if (!isAddress(m[1])) return send(res, 400, { error: 'That is not a Solana token address' });
@@ -121,7 +154,9 @@ async function handle(req, res) {
     }
     const asked = Number(body.hours);
     const hours = Number.isFinite(asked) && asked > 0 ? Math.max(2, Math.min(72, Math.round(asked))) : (saved && saved.window && saved.window.hours) || 24;
-    const job = enqueue(mint, { windowHours: hours, source: 'manual' });
+    // a refresh without new hours runs the saved window again, so the case stays comparable
+    const window = saved && saved.window && !(Number.isFinite(asked) && asked > 0) ? { from: saved.window.from, to: saved.window.to, hours: saved.window.requestedHours || saved.window.hours } : null;
+    const job = enqueue(mint, { windowHours: hours, window, source: 'manual' });
     return send(res, 202, publicJob(job));
   }
   m = p.match(/^\/api\/jobs\/([0-9a-f-]{36})(\/events)?$/);
@@ -174,4 +209,8 @@ server.listen(config.port, () => {
   const back = restoreJobs();
   if (back) console.log(`${back} unfinished investigation(s) put back in line`);
   if (config.watch) startWatcher(enqueue, activeJob);
+  if (sealingEnabled()) {
+    console.log('Case seals on: every finished case is sealed on Solana by the agent wallet');
+    setInterval(() => retryPending().catch(e => console.error('seal retry failed:', e.message)), 600e3).unref();
+  }
 });

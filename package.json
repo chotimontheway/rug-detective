@@ -12,7 +12,11 @@
     "investigate": "node src/cli.mjs",
     "watch": "node src/watch.mjs",
     "mcp": "node src/mcp.mjs",
-    "test": "node scripts/test.mjs"
+    "test": "node scripts/test.mjs",
+    "rememo": "node scripts/rememo.mjs",
+    "seal": "node scripts/seal.mjs",
+    "seal-keygen": "node scripts/seal-keygen.mjs",
+    "verify": "node scripts/verify.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",

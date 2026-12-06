@@ -52,9 +52,9 @@ const list = [];
 if (!API) for (const f of fs.readdirSync(casesDir).filter(f => f.endsWith('.json'))) {
   const c = JSON.parse(fs.readFileSync(path.join(casesDir, f), 'utf8'));
   fs.writeFileSync(path.join(out, 'data', 'cases', `${c.mint}.json`), JSON.stringify(c));
-  list.push({ mint: c.mint, name: c.token.name, symbol: c.token.symbol, image: c.token.image, verdict: c.verdict, generatedAt: c.generatedAt, peakMcap: c.market.peak.mcap, drawdownPct: c.market.drawdownPct, source: c.source || 'manual' });
+  list.push({ mint: c.mint, name: c.token.name, symbol: c.token.symbol, image: c.token.image, verdict: c.verdict, generatedAt: c.generatedAt, peakMcap: c.market.peak.mcap, drawdownPct: c.market.drawdownPct, source: c.source || 'manual', version: c.version ?? 1, stale: !(c.version >= 2) });
 }
-const RANK = { proven: 4, likely: 3, signal: 2, none: 1 };
+const RANK = { proven: 5, likely: 4, signal: 3, none: 2, inconclusive: 1 };
 list.sort((a, b) => (RANK[b.verdict.level] || 0) - (RANK[a.verdict.level] || 0) || (a.generatedAt < b.generatedAt ? 1 : -1));
 if (!API) fs.writeFileSync(path.join(out, 'data', 'cases.json'), JSON.stringify(list));
 if (!API) fs.writeFileSync(path.join(out, 'data', 'status.json'), JSON.stringify({ demo: true, repo: REPO, rpcMode: 'demo', memo: 'template', queue: { running: null, waiting: [] }, watch: { enabled: false } }));
@@ -89,6 +89,9 @@ const vercel = {
     ]),
     { source: '/case/:mint', destination: '/index.html' },
     { source: '/job/:id', destination: '/index.html' },
+    { source: '/agent', destination: '/index.html' },
+    // any other page path opens the app as the Node server does (files are served first)
+    { source: '/((?!api/|data/).*)', destination: '/index.html' },
   ],
   headers: [{
     source: '/(.*)',
@@ -96,7 +99,7 @@ const vercel = {
       { key: 'x-content-type-options', value: 'nosniff' },
       { key: 'referrer-policy', value: 'no-referrer' },
       { key: 'x-frame-options', value: 'DENY' },
-      { key: 'content-security-policy', value: "default-src 'self'; img-src 'self' data: https://assets.geckoterminal.com https://coin-images.coingecko.com; style-src 'self'; script-src 'self'; connect-src 'self'" },
+      { key: 'content-security-policy', value: "default-src 'self'; img-src 'self' data: https://assets.geckoterminal.com https://coin-images.coingecko.com; style-src 'self'; script-src 'self'; connect-src 'self' https://api.mainnet-beta.solana.com https://api.devnet.solana.com" },
     ],
   }],
 };

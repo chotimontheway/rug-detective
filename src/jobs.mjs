@@ -10,6 +10,7 @@ import { config } from './config.mjs';
 import { investigate } from './engine/investigate.mjs';
 import { rpcMode } from './solana.mjs';
 import { safeMessage } from './util.mjs';
+import { sealCase } from './seal.mjs';
 
 const stateDir = path.join(config.dataDir, 'jobs');
 const stateFile = path.join(stateDir, 'state.json');
@@ -25,7 +26,7 @@ const recent = [];
 export const typicalSec = () => recent.length ? Math.round(recent.reduce((a, b) => a + b, 0) / recent.length) : (rpcMode() === 'public' ? 3600 : 180);
 
 function save() {
-  const open = [running, ...queue].filter(Boolean).map(j => ({ id: j.id, mint: j.mint, windowHours: j.windowHours, source: j.source, created: j.created }));
+  const open = [running, ...queue].filter(Boolean).map(j => ({ id: j.id, mint: j.mint, windowHours: j.windowHours, window: j.window || null, source: j.source, created: j.created }));
   const cutoff = Date.now() - KEEP_FINISHED;
   for (const [id, f] of Object.entries(finished)) if (f.finished < cutoff) delete finished[id];
   try {
@@ -41,16 +42,21 @@ export function restoreJobs() {
   finished = s.finished && typeof s.finished === 'object' ? s.finished : {};
   recent.push(...(Array.isArray(s.recent) ? s.recent.filter(Number.isFinite).slice(-10) : []));
   const open = Array.isArray(s.open) ? s.open : [];
-  for (const o of open) enqueue(o.mint, { windowHours: o.windowHours, source: o.source, id: o.id, created: o.created });
+  for (const o of open) enqueue(o.mint, { windowHours: o.windowHours, window: o.window || null, source: o.source, id: o.id, created: o.created });
   return open.length;
 }
 
+// a saved window as the engine takes it, or null when it is not a usable one
+const savedWindow = w => w && Number.isFinite(+w.from) && Number.isFinite(+w.to) && +w.to > +w.from ? { from: +w.from, to: +w.to, hours: Number.isFinite(+w.hours) && +w.hours > 0 ? +w.hours : null } : null;
+
 export const activeJob = mint => [...jobs.values()].find(j => j.mint === mint && (j.status === 'queued' || j.status === 'running')) || null;
 
-export function enqueue(mint, { windowHours = 24, source = 'manual', id = null, created = null } = {}) {
+// window: { from, to, hours } re-runs exactly that saved window (a refresh of a saved case); without it
+// the engine picks the window from windowHours
+export function enqueue(mint, { windowHours = 24, window = null, source = 'manual', id = null, created = null } = {}) {
   const existing = activeJob(mint);
   if (existing) return existing;
-  const job = { id: id || crypto.randomUUID(), mint, windowHours, source, status: 'queued', log: [], created: created || Date.now(), ev: new EventEmitter() };
+  const job = { id: id || crypto.randomUUID(), mint, windowHours, window: savedWindow(window), source, status: 'queued', log: [], created: created || Date.now(), ev: new EventEmitter() };
   job.ev.setMaxListeners(100);
   jobs.set(job.id, job);
   queue.push(job);
@@ -73,12 +79,14 @@ async function pump() {
   push(job, { stage: 'start', message: 'Investigation started', t: Date.now() });
   try {
     const c = await investigate(job.mint, {
-      windowHours: job.windowHours, source: job.source,
+      windowHours: job.windowHours, window: job.window, source: job.source,
       progress: (stage, message, extra) => push(job, { stage, message, ...extra, t: Date.now() }),
     });
     job.status = 'done'; job.verdict = c.verdict;
     recent.push(Math.round((Date.now() - job.started) / 1000)); if (recent.length > 10) recent.shift();
     push(job, { stage: 'complete', message: c.verdict.label, t: Date.now() });
+    // the seal goes on chain in the background; a failure is retried later and never fails the job
+    sealCase(c).then(r => { if (r && (r.status === 'failed' || r.status === 'error')) console.error(`[seal] ${job.mint}: ${r.error}`); }).catch(e => console.error(`[seal] ${job.mint}:`, e.message));
   } catch (e) {
     console.error(`[job ${job.id}] ${job.mint} failed:`, e && e.stack || e);
     job.status = 'error'; job.error = safeMessage(e);

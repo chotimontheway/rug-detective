@@ -1,0 +1,2793 @@
+{
+ "note": "Known addresses. source docs: checked in the program's or service's own documentation (url). source cases: derived from saved cases by research/scripts/build-labels.mjs (a wallet trading in 5 or more unrelated cases is a bot; a funder in 3 or more cases that met the busy rule is a service). A label names an address and never changes an evidence level.",
+ "casesChecked": 14,
+ "builtAt": "2026-12-06T01:56:59.102Z",
+ "addresses": {
+  "12LLZBYnottWHF7Zj4dq2nNHL1Wh19oAuJXjNuZzNKzy": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "13M9oPLXYRJ43SF3BTwHPuyKUB49Cagh62ugpMN8T5xC": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "13bEQbWhZsrTmiY9Gg6jbasoyXNq1LxCoysraVcrKK6": {
+   "name": "Trading bot (trades in 12 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 12,
+   "of": 14
+  },
+  "1487EzZjqziABx717FfhQQuJDEscXysoqME6fu2xqASW": {
+   "name": "Trading bot (trades in 11 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 11,
+   "of": 14
+  },
+  "21dXSc9G9x1nHnPYzcXjqoPByviaVce2oFvUb72KjQnF": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "24kbnJKzcSGwBWDBvzi9SiDmgiMqLU5khLK31SYtnU3H": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "27HFmP7ccLadGswvQfvea4o3juLw75cPF4V6jWpHM3MX": {
+   "name": "Trading bot (trades in 12 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 12,
+   "of": 14
+  },
+  "29CH3cYTRoqimQvA6wbqkptvgdyivUT7XH2c926kXfME": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "2AQdpHJ2JpcEgPiATUXjQxA8QmafFegfQwSLWSprPicm": {
+   "name": "Busy funding service (funds traders in 4 of 14 cases checked)",
+   "kind": "service",
+   "source": "cases",
+   "cases": 4,
+   "of": 14,
+   "activity": {
+    "n": 1000,
+    "spanSec": 10994
+   }
+  },
+  "2FDFZVGGkXbb9PzLu2PgPrMMN3dHcSJEqv95muKURxJF": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "2MxsByU3X5gMaqwaNZYUZnHFTpB6yCMfUxxCoeWvWQ8J": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "2NUrQm9WX5oLD3FHS7cCSPaiyowrKKeVWBZ8ZE4g1iUS": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "2NYXizAU7JmSJwcupqDYkUekby54xk3fcHDahRrfP4Nw": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "2QihpQo6dLX76CJTa8XY7u1BUwJ5wyR2hK6jsropYJM9": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "2UPzAimP45QrxJbp5GvxtGYSgdQ1yxYemL6oZrTgMt4s": {
+   "name": "Busy funding service (funds traders in 8 of 14 cases checked)",
+   "kind": "service",
+   "source": "cases",
+   "cases": 8,
+   "of": 14,
+   "activity": {
+    "n": 1000,
+    "spanSec": 16353
+   }
+  },
+  "2aSWZ3QXsNLVVBr1UB1HxSw7sqMRR2pv2qa5ohsTi5Gp": {
+   "name": "pump.fun protocol fee recipient",
+   "kind": "launchpad",
+   "source": "docs",
+   "url": "https://github.com/pump-fun/pump-public-docs"
+  },
+  "2atAr69A3ZDJvmVHBPsMQ9AgpEo23ghLe6wxKEN3YaCb": {
+   "name": "Trading bot (trades in 8 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 8,
+   "of": 14
+  },
+  "2damH5pQvUxNQsc9PqghNdxAhnAVJmmEPM6DAHt6c57K": {
+   "name": "Trading bot (trades in 8 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 8,
+   "of": 14
+  },
+  "2gMh6Q393kURb1aYYGAUPaNMPPGQVmohF4WpzX1jVvRj": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "2jtjSScLa5ScjDSPvXzSW1Yi41xobAXG6yGbm5ygDwQ7": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "2k2jJVet1SeAKvVSbvd8pZbqpaLcbMgRmYx8EhNTUJf9": {
+   "name": "Trading bot (trades in 8 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 8,
+   "of": 14
+  },
+  "2oZbpY8yQYJoNkccA9BkvJ2LT2gBh2Uo4XbTByHyUsid": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "2ptowqZi3pGfFpk5TBEwv3PdngUdvQuaGBNRf46gSNFh": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "2tEyTKWT4vcTqEiC5HpA5SqAkKbtbZoc7WZ2ELUMH6se": {
+   "name": "Trading bot (trades in 11 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 11,
+   "of": 14
+  },
+  "2tP9faWctmsKPD9qFfbEU8LQGZ9E9Dsgx4c5pDbeaY5m": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "2tgUbS9UMoQD6GkDZBiqKYCURnGrSb6ocYwRABrSJUvY": {
+   "name": "Trading bot (trades in 10 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 10,
+   "of": 14
+  },
+  "2vBh2YtMqS7U6LZHn4wws4HPiQAgu2WyjvHJk8uhpJCJ": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "2vuXLV8sFrMXtmrpLUQtBaTBAiyLyEKoBpu4u7kvCmpN": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "2yDEStr5muT5f11k8PUZTgbpMt77LQ8CVf4DEzSNA4ia": {
+   "name": "Trading bot (trades in 10 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 10,
+   "of": 14
+  },
+  "2yVZGL66CwVgfqUJPbwoLwYZcKkE33GrqxPX6TZ32NV3": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "2ykw4LcMkGKL3fXo3Wqu8Qa1wMvcNxw93nzKrkWgUrTW": {
+   "name": "Trading bot (trades in 8 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 8,
+   "of": 14
+  },
+  "2z2q5gk8TDgqCidzkXkyevXH1aDaVjWL8cQwoRbMF1Jq": {
+   "name": "Trading bot (trades in 12 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 12,
+   "of": 14
+  },
+  "326sN6LY3kMkJTuN5sKBiQn8EKRJfPFuUzBSCFDeeSLg": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "33xTmS8ZSEkNH4oXZZapDwJUGd4YU8bHkELaRGLyekvk": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "3AVi9Tg9Uo68tJfuvoKvqKNWKkC5wPdSSdeBnizKZ6jT": {
+   "name": "Jito tip account",
+   "kind": "program",
+   "source": "docs",
+   "url": "https://docs.jito.wtf/lowlatencytxnsend/"
+  },
+  "3AoQmpHaVTV3tcZqWAFrYgtCPqkMkdgxib9MjtvDRsom": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "3CGWZWwjDte586mENLcndjQ9rhEhekfLBkBqdFDZQgXj": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "3DaaxpJkSey7vpgZBn4vHFQxkSxZ8XkLJUUF9ZZyt5pR": {
+   "name": "Trading bot (trades in 10 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 10,
+   "of": 14
+  },
+  "3EKX2bfqj6hKNeM4yMxEDMZB4vGB9RmQcdovgQZb7GGQ": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "3FyFra3kcBfdWpGTQAdxvV2sfrHmbV1iUyqUT9LCyjf6": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "3Kkf5rh59j12oDcGrf69RKibZ5CHM3ugNCPnMKAybAAN": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "3Mpxpmo4JdK7bw4yQbSjNUSfLvqJHKHSDPeUJJYLPTYE": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "3Mqk6qHEj7r3TFNFYjCP85a5venbp2mefYQTSKVVchBC": {
+   "name": "pump.fun protocol fee recipient",
+   "kind": "launchpad",
+   "source": "docs",
+   "url": "https://github.com/pump-fun/pump-public-docs"
+  },
+  "3VFAqUGGyNEyU44tt8Yjos3yoPCanNBrFqyKThH2ZoqL": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "3Y7thjY4SqChKcg6cSE5vsUhSkBF8FUKywi9uDhP7faK": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "3aHBEnWC2cgHk3FHkVVECndWB8kbHfie3UGGgfsAnERA": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "3gvXUwVtk8b1qSeY2pj8M4ALbPTqBvoyAGV1pPLM2aQF": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "3i51cKbLbaKAqvRJdCUaq9hsnvf9kqCfMujNgFj7nRKt": {
+   "name": "Trading bot (trades in 9 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 9,
+   "of": 14
+  },
+  "3iiDS4pM9qCZ6S3x6hYVjChtqvgvaaEguZPSugh8enDT": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "3mEdRSHzty3DfZX76jbaYsrkcVi5muHD5w5SkdFSiwvj": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "3oTEB2tK42FuVgpeKv4ALcELo5TCNjZcm2CsseSuQQQW": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "3qvuM3U5UZPVagL1spxmgVgUvzT3h49gyJZyagxRtqKr": {
+   "name": "Trading bot (trades in 9 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 9,
+   "of": 14
+  },
+  "3t9yw79VFTWGHYE9Eg2GYM3MztQkuo6BXtrVVajSRx1d": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "3vKC1m1CgNL3AU27NTYZ93zfpPeFV9JSAV9k9oMuD4HW": {
+   "name": "Trading bot (trades in 13 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 13,
+   "of": 14
+  },
+  "42EPHdqYV7ZWN694VFcm93NMj1nHCyNFkLqYJVcUTiLY": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "42YvvNkz5PhyXvUjkN9L4zoGkcZ8y7S1wK9DmXuTNNjS": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "443ygW8JWtc716wp1gmmBzanC3HDdRawMKnu1GpdgNYy": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "498SWfPJisr26J4oCiZccyzReFrByNE7jsHwbm3caNma": {
+   "name": "Trading bot (trades in 8 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 8,
+   "of": 14
+  },
+  "4FaHLgVq2qLZbgtogCWH237vsMK74Mbw2bC5gP6msbS2": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "4JE6drTqMhjSU3fVL1P8A9YUGfMpdRaCvYv5KDufSTa7": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "4KeKqfYG3Uq7xZ81AFiYUtuUtiK3Y9SqiYa8BzERQ6ko": {
+   "name": "Trading bot (trades in 11 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 11,
+   "of": 14
+  },
+  "4LMKNRaQ94sApg3HvFMYZcuG6zfhMCn6sE9AhC3rdVvR": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "4NyK1AdJBNbgaJ9EsKz3J4rfeHsuYdjkTPg3JaNdLeFw": {
+   "name": "Busy funding service (funds traders in 4 of 14 cases checked)",
+   "kind": "service",
+   "source": "cases",
+   "cases": 4,
+   "of": 14,
+   "activity": {
+    "n": 1000,
+    "spanSec": 11823
+   }
+  },
+  "4RMb8vyjiFXZ6WGrggNkVt721Ybd1FLKsTA35Hic2tvb": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "4Y32DnJtgRnwsZ8dUQKnixLHazECfpc1B7AXr1KSXcMY": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "4dFJqiZNpChEmS5B9chkUFG4Z5TLR1qLRmdyJwBoAHpC": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "4fphJc6zTXBaTmmcE3VtwHq715Z6213xcb1sNgm51xC9": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "4hgXtTWAvbotfGbFkUZW6D8bRBf4kUxZJrUrzTjsYupE": {
+   "name": "Trading bot (trades in 10 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 10,
+   "of": 14
+  },
+  "4hmdruygpkaRJRNQdQoJxi2padhBio6pASYmc9XZ8oJ5": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "4iBbavcJ5jV3Z6BE6zfxzNQaT7fwZMpFwz21nxjtQAKH": {
+   "name": "Trading bot (trades in 8 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 8,
+   "of": 14
+  },
+  "4koNg9JSd8yZxez9Nka9czRj2pogpxm8QAcXnN1N6dgv": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "4pF8Qxdu2pDjWdx1tzGn7or3dbyVn1DQpqZKJx7ALGzH": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "4vU2wWwaCukA9VJbBkzG94QQxme5ABQYghukuBYYmtP9": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "4vgKuiktnNfXsoa9YTCUz9fRpfYDpDko4cBG15nkqazo": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "4x5Uti74CuwoM1wRq3gmuMJ3p5qmGNMEbP428Rgb7zTJ": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "4zTT4EYzKHU5E41eBL8nWeC1NQQhHQDKSCtEGrrSYQTc": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "52oc72vjNbpUhF7jNE1pPAvc17JwBTyxybFp3u7PvetG": {
+   "name": "Trading bot (trades in 9 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 9,
+   "of": 14
+  },
+  "59p2dWq6g7TcBrqZ9MjggM2vt4VYSFcbMojBDB7sGsxi": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "5Evb9RZjVL8gRHshFbAgLnXcpv8PWiZG7CoXzzKkcXcz": {
+   "name": "Trading bot (trades in 8 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 8,
+   "of": 14
+  },
+  "5HF3NaL7KsVXF6HZTQAWGpiHydpbEPT2PpeCP6P6wYTG": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "5KYUGyP5yUV8GtczDW6k1my8iMEQgYWnHtdiChSSxfUD": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "5RvyGVXhBdqyrrMSZoGJa5SYEqPuA1nfq2BwuegMo4k4": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "5Wd8KYukuAu78apZjEVLvf5GKtDg8j6H2XuJR7sQAS4N": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "5WsbJ246w98ep44hjX2FQkCceJEw246HhzQNwfDgmE9b": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "5ZtzVYRuF7sEhot31S68xHRCKDMkDdFtTp1iujTRjowV": {
+   "name": "Trading bot (trades in 11 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 11,
+   "of": 14
+  },
+  "5dCnoS4muwRs7zugBwfBsgQFk8yTjYBdDWq1WZtmsvcm": {
+   "name": "Trading bot (trades in 14 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 14,
+   "of": 14
+  },
+  "5fAUHUZvHCzqcsQUvKhWaPkuKzNxQ46boFQ2fjhYMifJ": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "5h857RqmgcSjf2yz6E9Jh2zga5RaYTKzm1yK4uSnKD7n": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "5hqZDJQidTDmjCrLLYi1NiwNUuCZYFc4vo9bPPMr3w85": {
+   "name": "Trading bot (trades in 11 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 11,
+   "of": 14
+  },
+  "5kpVHAHmyzRFZKjn85NDHGn9HbegWfnVFMGWCEMZHNHd": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "5ncs79j57yY1p9ziNZFj4v9VwVEjV7RzARo3SDeCgajd": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "5pzcWeMryVoj3yaTnvrXu1tfEEFev6oMcPRSQvL9dqe3": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "5rkSwEceTC6TxtQwzMVdsdmG4xs7u3iZMH3isU8tssdh": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "5sB2GP4dRW5TtPq2AHSjLSBskXURDEDsBxSHfCAMwvfx": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "5tra33amvzXwnnzgwtaYEofWJifwyRc5WcVGxKqtNkiy": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "5tztZwcg3z3Cdri7AA63tFR2XNBt9UwBtY6CCmMW68vz": {
+   "name": "Trading bot (trades in 11 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 11,
+   "of": 14
+  },
+  "5wYcxCyj165Wp1vz85moNQhifaYqVD2sdAh5YWsPuwgV": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "5zf7uryG7jXMEnKvSM2WmmHcJu3Q2fXBpUjZkE7XC2Xr": {
+   "name": "Trading bot (trades in 9 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 9,
+   "of": 14
+  },
+  "64fcNUtAAockLpMJZ1DudHCMHJhLRBmgrmGvbrwmQzQw": {
+   "name": "Trading bot (trades in 13 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 13,
+   "of": 14
+  },
+  "65otrPB2cdF19YX89ocSBD7C8n2aVKo1BcwjdH9QmP4R": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "6666x6RBxngne9iWjd1J1pHwhyCgab4k6FLxbLnBKsfj": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "66wniJpXzCF3DT4R9nuHWpdwNwLNUeTN1jLJLNkzCFJf": {
+   "name": "Trading bot (trades in 9 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 9,
+   "of": 14
+  },
+  "69E5gD4a3oefpQH5i1DRM8BX7iKu58fcxnL7jj4ZryWc": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P": {
+   "name": "pump.fun bonding curve program",
+   "kind": "launchpad",
+   "source": "docs",
+   "url": "https://github.com/pump-fun/pump-public-docs/tree/main/idl"
+  },
+  "6KdwQxpeSY7XiGZWoueX9dUB2cAZ5jxQF1PGgxMVgofv": {
+   "name": "Trading bot (trades in 11 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 11,
+   "of": 14
+  },
+  "6LY1JzAFVZsP2a2xKrtU6znQMQ5h4i7tocWdgrkZzkzF": {
+   "name": "Busy funding service (funds traders in 6 of 14 cases checked)",
+   "kind": "service",
+   "source": "cases",
+   "cases": 6,
+   "of": 14,
+   "activity": {
+    "n": 1000,
+    "spanSec": 3667
+   }
+  },
+  "6Nn8eqymtTsysUtbgQtZ59edRiRb16hkhHgHQC6Bha1V": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "6SkPFS3BAjtzfNYTkwVFBzuF5RtCN6WpeQNjKBhMcRtV": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "6Z91Dgiz9E44bMW11rQuMBjt1NwwPoQGXFNZieGfVtAb": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "6a7tbRtWETeGrzWmLTUFkRAMQ2p9HxN4xCaSinRYnFXZ": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "6kwH7aYQrx44n82Q4AiJAu8njpcVeAcnap8235fxFe3H": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "6nEpSu6EVXaAJHeSsYDb9TAxBHNV3XEF26v1HspeLrzy": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "6oRXJVqRL3gnFYaUeSFsC6vKoc79Gpuak8VRaTAPKVVZ": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "6ou4YPcDJioR6J8jH6WpSgnDzUNUe9AkTX2wWZoxEXgn": {
+   "name": "Trading bot (trades in 8 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 8,
+   "of": 14
+  },
+  "6p7vb4gzyafptBJeS7wRNoCZQkGApZrDYYfAaVXpcHJu": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "6pMysizJKo9UzKuetJoR8Di15oajs2SZjEEgzf8SvQhx": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "6q36M9KSCfScHdzsCLzrr3vmNW4p4wZRf3bMMp9UNFzP": {
+   "name": "Trading bot (trades in 8 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 8,
+   "of": 14
+  },
+  "6sYPipF2QRJXfzNRykREpi4ehptzfnEAr1xu7MT9SRNs": {
+   "name": "Trading bot (trades in 12 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 12,
+   "of": 14
+  },
+  "6uKY8upstkBSZBs6C7Q3ggStZFxRCRTME8WL2p7SRaWu": {
+   "name": "Trading bot (trades in 8 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 8,
+   "of": 14
+  },
+  "6xzdsrRyYvwu5M3z5cZFCDPfWzV1TZ1R19Anfz5NBNq7": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "72tAZjqymv4J2KHDPd3rzFkPL78tj556K32BJgBmBu5D": {
+   "name": "Trading bot (trades in 13 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 13,
+   "of": 14
+  },
+  "73kdU3WBNGFk4z3Q241oFSacYqo9mesJM8Rm3hpakXbW": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "76YWn82kRZ5SVLE89NCg3LVT2SQk3CYhB5vUXhCU4jeM": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "777QGYMxeJ6F9wbuWS3T38ZgChtSTLrWm6Sdi4mek777": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "77wS9zZHJ57AXR2QvkX8Fu8iqUPBbYvUnJ2irb36QyTG": {
+   "name": "Trading bot (trades in 8 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 8,
+   "of": 14
+  },
+  "7AUsA5NM5iYAhbGnfafQef7RFXwTkqBVFhmLHDt79r33": {
+   "name": "Trading bot (trades in 11 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 11,
+   "of": 14
+  },
+  "7CKQGG3Fzq4TMVfhVE5R8uydfck8gPCTiUWYhmkhqkVA": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "7FPqg7MpJwvGneBPvkBrCDjAvZhFnAvoiUw9LF91nsN": {
+   "name": "Trading bot (trades in 8 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 8,
+   "of": 14
+  },
+  "7JCe3GHwkEr3feHgtLXnmuJ1yB3A7coSeyynxTBgdG8k": {
+   "name": "Trading bot (trades in 12 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 12,
+   "of": 14
+  },
+  "7JVQMwRj82STgsG57spj6vpE6XY3RqG8B64PczVc7jJr": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "7Js5gmq57y9jG2sseKrAeJt3vbncSWSFFHDEsyJDnyVm": {
+   "name": "Trading bot (trades in 9 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 9,
+   "of": 14
+  },
+  "7NNzakXLFv2VfhUuoZ9i4Uy4f63BDJcR96tMCucXa6KL": {
+   "name": "Trading bot (trades in 13 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 13,
+   "of": 14
+  },
+  "7bD9Ffz3qMSctTnhTjMu2TcgULVP2DRrrnDPR72iRUAb": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "7hBJtd155gDcmmZxC3H3Kc2F571ewYNsAwqs3BPb8vRC": {
+   "name": "Trading bot (trades in 12 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 12,
+   "of": 14
+  },
+  "7iVCXQn4u6tiTEfNVqbWSEsRdEi69E9oYsSMiepuECwi": {
+   "name": "Trading bot (trades in 10 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 10,
+   "of": 14
+  },
+  "7k5rpyxtduuUWRcsCbY41wuXnpftQy5kj8BDyUya5dDQ": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "7nL5d8Gk7j2G5eUgio6gk3MFcTYYr5E7TAjAbtFewVtk": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "7pYNRm3jdEGdwHCKnhAmckL8hAafPP1op7B42WHnHu3J": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "7rbxsXchaL1Jz46BXbF88k1hBYoWHLaKo8YbofMndW46": {
+   "name": "Trading bot (trades in 9 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 9,
+   "of": 14
+  },
+  "7rq4Rmsr8aNV7MQyXFLfYmV63ZicnnHuQQaWZWjbsxyA": {
+   "name": "Trading bot (trades in 10 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 10,
+   "of": 14
+  },
+  "7sNoGcoSmj18CMrhRA6a2zkTz2Yf6kAmFugdfoCBj7Tn": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "7uRuBJqrETh4uHqVFLhxhNv4xzPwkjWCZ86ZxDt7SvmF": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "7wH687ytKwB8yqF9JXDmartEfr3an83HhWqm7CKwVDBF": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "7wzAWGiqvFK9ep8hdX2mmqzYqYcugfcj3rAoJdStqvyi": {
+   "name": "Trading bot (trades in 10 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 10,
+   "of": 14
+  },
+  "7y5aRdzh5ZBYDhM4qKBwXzUUjKBSBperbrgWiE7AoAHG": {
+   "name": "Trading bot (trades in 10 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 10,
+   "of": 14
+  },
+  "8A6gmoAHi96QvTevDLwXKww45wx3PjPDaE4jqWTcpEo8": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "8DfHuYFv7VQ6wgcGtVDN2vtFn5ezF52hHNtPWYcqm8hU": {
+   "name": "Busy funding service (funds traders in 11 of 14 cases checked)",
+   "kind": "service",
+   "source": "cases",
+   "cases": 11,
+   "of": 14,
+   "activity": {
+    "n": 1000,
+    "spanSec": 3232
+   }
+  },
+  "8E4m9c9jSUEZdSTuQ31VzBv764yp7fWyzMNSiXtUeCZb": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "8JUEoHNMbWM4eegcMvx6ZQJt3V3fbo8JNjpWiCtJgxfF": {
+   "name": "Busy funding service (funds traders in 4 of 14 cases checked)",
+   "kind": "service",
+   "source": "cases",
+   "cases": 4,
+   "of": 14,
+   "activity": {
+    "n": 1000,
+    "spanSec": 7914
+   }
+  },
+  "8PH2vbqLaTpm1dwFdXz6AD6sMENKEac8KqbJ5LS41YuW": {
+   "name": "Trading bot (trades in 8 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 8,
+   "of": 14
+  },
+  "8a695jSzwwMrenxjanHy2mwA1TbpD2Da2GDFfZ3ekrea": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "8eTBfdWK366GgAavgQrXhZzPQMd43wdysRv8xFAGCfvF": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "8vswZCD7h4LMWQhR3wbpasjFLJjaVaToa5uhsuD2bPgt": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "8wVwyNmP5RT7Pe24nkfKPV1FFatRNgE9VzVQXEaXKz4u": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "8xNt4KpQgxyiWVKyRbgC9swPdYdYkBsvsyVaz1WyAuFu": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "8y2W2i8YJXmyG8WDapUKCVYBeCq2yYap9Yvi9GcsqDby": {
+   "name": "Trading bot (trades in 8 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 8,
+   "of": 14
+  },
+  "8yMMUrQCAtYR2crBPY5RS68Rg6jGJZFv9MQsTj9aAtUC": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "8zMuLt43vkGgjkBvAxCo4zX1Ze87Y6ARsAagK75Fwnf7": {
+   "name": "Trading bot (trades in 9 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 9,
+   "of": 14
+  },
+  "8zkgFGVZrDLieViwqiXFCydSX6WL5hsxmUu55yBdsNsZ": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "95ipm63sgxs1oHtn9rHfuvPKRRA6ZGeL7yBni8aynDW5": {
+   "name": "Busy funding service (funds traders in 7 of 14 cases checked)",
+   "kind": "service",
+   "source": "cases",
+   "cases": 7,
+   "of": 14,
+   "activity": {
+    "n": 1000,
+    "spanSec": 20560
+   }
+  },
+  "95mkm5RMr8kC5jVX3cPE7F2nwvYWH3ZfbNBQjTUx5m92": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "96JTtvBj3PP2WTsXrCSaSH3Ga4aboutJX2s4ZHNjENcA": {
+   "name": "Trading bot (trades in 9 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 9,
+   "of": 14
+  },
+  "96gYZGLnJYVFmbjzopPSU6QiEV5fGqZNyN9nmNhvrZU5": {
+   "name": "Jito tip account",
+   "kind": "program",
+   "source": "docs",
+   "url": "https://docs.jito.wtf/lowlatencytxnsend/"
+  },
+  "985DHnrZ2D7DPRgtGGjCAShLaZLVxxbNBJWtKqfkay4B": {
+   "name": "Trading bot (trades in 9 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 9,
+   "of": 14
+  },
+  "9999huSCf6QpepPHQVFLZ9smhsbwkV4XWPLboiy9qqRj": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "9CW1LcJo698ES81Nv4y81G5ZCfQLmLgpW5tNcbNrgGS1": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "9CaQLdhZ8t4bzRVsqbA5kdB864zxYyvhp3yPBQvUHP71": {
+   "name": "Trading bot (trades in 8 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 8,
+   "of": 14
+  },
+  "9LDHUFN6vsswcUkQEhafY6t4WL74cGqiPW9G9hAK9VS8": {
+   "name": "Trading bot (trades in 13 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 13,
+   "of": 14
+  },
+  "9LGjXs2u3c9sVtaJDm22EzyhyzQoPjvaFJHs4LJWg9EB": {
+   "name": "Trading bot (trades in 8 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 8,
+   "of": 14
+  },
+  "9Pjo3NcUw8co6addyeav7p8SxVw317zrmPSUHCvuvrWg": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "9S65CigtYTuCAgX1KeLHmtC2yPWbdjhDccwUa5vq98HA": {
+   "name": "Trading bot (trades in 10 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 10,
+   "of": 14
+  },
+  "9fcMp3GNGnd3qTn4krE399UYEsUNfkVsXQvo8np47NGW": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "9ggCi5Fmfa6zLV8oY7cbLABAfZcY2hJfnQREwkTokWDH": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "9jWGuhXmMfp4CMdakt2edMrTxcimefyR2UzBXUmKULJG": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "9oZ53v3XiPkrYgqcnAMHvyo83zr1wBroky7bouZdcLnz": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "9uGhwtnL5kjUsGsNKrXbT2pHQRVgdffQLFruptpSdMPB": {
+   "name": "Trading bot (trades in 9 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 9,
+   "of": 14
+  },
+  "9wQbZry6CrJab3rwG1RMHsKjWPTPZDR1M1khqCVZUN2t": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "9xaFmzojbQZTmajkF6LS6FG5nQMvfqwSMuVALiAtmiYz": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "A3cm36KqisUXVTSRCK6VQ7kvXLene4gsbQedhcd5MujQ": {
+   "name": "pump.fun protocol fee recipient",
+   "kind": "launchpad",
+   "source": "docs",
+   "url": "https://github.com/pump-fun/pump-public-docs"
+  },
+  "A7b6WxYGxigRCf2rWgG4wZWWVTSUdfbfQL7XMzQH2fDQ": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "AA3r25VTmVGWjQNCPZnuJkqGBcrCgtfkB6jZtDUSBYYt": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "ADaUMid9yfUytqMBgopwjb2DTLSokTSzL1zt6iGPaS49": {
+   "name": "Jito tip account",
+   "kind": "program",
+   "source": "docs",
+   "url": "https://docs.jito.wtf/lowlatencytxnsend/"
+  },
+  "ADgbCgBmWR1Lqdoea5BynuUeZqpMv7wHX2nzaogPrTAw": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "ADuUkR4vqLUMWXxW9gh6D6L8pMSawimctcNZ5pGwDcEt": {
+   "name": "Jito tip account",
+   "kind": "program",
+   "source": "docs",
+   "url": "https://docs.jito.wtf/lowlatencytxnsend/"
+  },
+  "ALVMJ9bny8tFT7AapoVbbzrgCYzrjy8iHw6EHFaehgZZ": {
+   "name": "Trading bot (trades in 8 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 8,
+   "of": 14
+  },
+  "ANRYaJaDxhLFJi3FFhzBw4arxgvWsqgLUG5JzqzFK4zz": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "APkGv3PxJWbTNc7x5mPGUhNdnq95HH4p2qzxBMj3fjYY": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "AQdmrWxVph26KL4brdFscqyoZToLye7Buvw6zhfk9hWG": {
+   "name": "Trading bot (trades in 11 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 11,
+   "of": 14
+  },
+  "ARcY74PWyW7NtBKsjfhKsmUGKEBoTnMfACxwfVgkG2LC": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "ASNPwPajW414AJb33VNfgEvar9MQ2BKqEn8tkR8mAiHU": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "Ab6tnZkXvbKjKgebKvTvsvTEqmAbJs5KRQiYhiYP2vUp": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "AeBgCFnkSWMAwv3zjaJPB93hxEBUEVkhEyKVFaxT84pJ": {
+   "name": "Trading bot (trades in 11 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 11,
+   "of": 14
+  },
+  "AfAf8AuSFtaos6wGUnfCn5oGp9p1F3wCr2Z5Kdca7B5L": {
+   "name": "Trading bot (trades in 9 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 9,
+   "of": 14
+  },
+  "AfHNjAnXJKkQ4yrBDop77A3UaLZgFmGKhaSDZC4Msrvk": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "AgmLJBMDCqWynYnQiPCuj9ewsNNsBJXyzoUhD9LJzN51": {
+   "name": "Trading bot (trades in 14 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 14,
+   "of": 14
+  },
+  "AhdtDQrMdDiaNvyLHhJNmhjeNcZQZB8ye7KMbK6QcyFg": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "AkvXmF7bL1C3JmLUjV9pAg5uk6U2cKf5fzKrPHgQ2uAB": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "AobVSwdW9BbpMdJvTqeCN4hPAmh4rHm7vwLnQ5ATSyrS": {
+   "name": "Busy funding service (funds traders in 7 of 14 cases checked)",
+   "kind": "service",
+   "source": "cases",
+   "cases": 7,
+   "of": 14,
+   "activity": {
+    "n": 1000,
+    "spanSec": 8144
+   }
+  },
+  "AphKsArjVEHk6LDCHNTsTyJwJj5QzdrHpDf2Ep9ryLn": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "AqH1DyrZhSgqC1hFEzmkS79SS3PvtK6Csc3rpRQDSoPq": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "AqQQ5gyaV6UaHWuHoT94n8vdKQgkJNDagwP4ovgtVdZ8": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "Ar2Y6o1QmrRAskjii1cRfijeKugHH13ycxW5cd7rro1x": {
+   "name": "Trading bot (trades in 9 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 9,
+   "of": 14
+  },
+  "Au29mrbgizD3apNdsEsQcXXpL6upZdfLKftZh4Z48raa": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "Axf8YZZk6diCB6YxVWC8ergC6pWLKimgxjAiZBJ5fYof": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "AxiomRM2kX8uUAw3R5ZqKvvgnkN8uwvTTZw5BvYNs5uY": {
+   "name": "Busy funding service (funds traders in 4 of 14 cases checked)",
+   "kind": "service",
+   "source": "cases",
+   "cases": 4,
+   "of": 14,
+   "activity": {
+    "n": 1000,
+    "spanSec": 3036
+   }
+  },
+  "AxiomRXZAq1Jgjj9pHmNqVP7Lhu67wLXZJZbaK87TTSk": {
+   "name": "Busy funding service (funds traders in 7 of 14 cases checked)",
+   "kind": "service",
+   "source": "cases",
+   "cases": 7,
+   "of": 14,
+   "activity": {
+    "n": 1000,
+    "spanSec": 3910
+   }
+  },
+  "AyzNoU8XLqwbcz4J4Lihs14AN21ryPuqrZ2692nxbp9m": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "AzqKTg2xpLxmqqRaEFrqNTfr4RM97Z8zmdJN5DdE2uBb": {
+   "name": "Trading bot (trades in 9 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 9,
+   "of": 14
+  },
+  "BEvw9mQbfQwbnQKy4XJQuxDbADuJMAhKaUVtdjj4fz8N": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "BFWWZpFNps8GuQg5hPrCRuSMYRX5Jk8a1U1er4RXVQkr": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "BGzLYcFcUZkW5GPZZAYK4Jxyf1W7aigyHQbvmKsQeeuq": {
+   "name": "Trading bot (trades in 9 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 9,
+   "of": 14
+  },
+  "BKRu7LmcpstcYmYLc1T5RYAmuxgii3VPZwHDwdCxCJKD": {
+   "name": "Trading bot (trades in 9 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 9,
+   "of": 14
+  },
+  "BRVqcbJdvtrwiYxxDGKKWNK6AKgs1LwAsuwTsWDhBMer": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "BUK7Cpk1qyMsAqjNNb62gnqxFqtTneWE16gEBfFW8Goi": {
+   "name": "Trading bot (trades in 8 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 8,
+   "of": 14
+  },
+  "BUkpShoEWRiPckdFs3kzYGjBPfUhL6G39ufo84QeogPP": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "BVabVxQnsHCEWiapqMUFdatKmPQ6C2buvQ5xbbcBbokP": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "BVqdij1huCPRhYcbFVo7mpJK7fHZ2Q6p1Qa4VJxqZd4e": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "BWNNnhN6id5j71h5wfkzmXjnV2fgF9zA61FqGJJjnakw": {
+   "name": "pump.fun protocol fee recipient",
+   "kind": "launchpad",
+   "source": "docs",
+   "url": "https://github.com/pump-fun/pump-public-docs"
+  },
+  "BYgwqFRp2NuB4fPPWtgwZxhNjvW9WgZGcTxAM719KYWa": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "Biw4eeaiYYYq6xSqEd7GzdwsrrndxA8mqdxfAtG3PTUU": {
+   "name": "Busy funding service (funds traders in 7 of 14 cases checked)",
+   "kind": "service",
+   "source": "cases",
+   "cases": 7,
+   "of": 14,
+   "activity": {
+    "n": 1000,
+    "spanSec": 3332
+   }
+  },
+  "BkWYromnjzhqnPQTmEDc6UxSb5FE1c8RjRk1UjFaYQHZ": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "BkqYYoP4ood6ucP9izcM211t6zw6YKD5CDBD8iBPQUBh": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "BmFdpraQhkiDQE6SnfG5omcA1VwzqfXrwtNYBwWTymy6": {
+   "name": "Busy funding service (funds traders in 3 of 14 cases checked)",
+   "kind": "service",
+   "source": "cases",
+   "cases": 3,
+   "of": 14,
+   "activity": {
+    "n": 1000,
+    "spanSec": 10972
+   }
+  },
+  "BreadAYBPhYpzaAC3gxm5LWJWbFjjRXWn9u5jGWyQnyt": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "BtT7wPqG1vEKaNWCbwrzeHRPZThsnYBpN4gZMjSMs9uF": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "Bu4o539gaddj5SVbgZugVKRkkVmDdwuJWR3XZdBmTzsN": {
+   "name": "Trading bot (trades in 9 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 9,
+   "of": 14
+  },
+  "BwsqJFaqz5zRv5Y8svVpzeZXzB5GEJuyAKdW1yAjUDsK": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "C4erkfTRj8Us1xGn5bSTPVGAoK6sXRq6d3J1NbyL1fWG": {
+   "name": "Trading bot (trades in 12 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 12,
+   "of": 14
+  },
+  "C6dNCFFqUppyUaPiojLctSxVmjCppsjMCJ58gwfqeeeG": {
+   "name": "Trading bot (trades in 13 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 13,
+   "of": 14
+  },
+  "C76Eb9jHpFXERwE4JQLzRdNzDs4kg4Vyf9f6BRGFocvQ": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "C86oRMyUqzsXKXEAsCUbrhJuYuMbqXxE886s9MpUFF88": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "C8pqbem3MzGtYU4mJtpJCLRXRnnQ2P67Z9s9qxXu9hnt": {
+   "name": "Trading bot (trades in 11 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 11,
+   "of": 14
+  },
+  "CAHWBp9eGWg6z9J9jRKUnMhgjb79XEBe1qnyNfKNPh6X": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "CBXuKTC3JAHjCvUeCXF2mXJazBqATDExQRxZi1iqQcDa": {
+   "name": "Trading bot (trades in 13 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 13,
+   "of": 14
+  },
+  "CK2V4Ezrxfae87F39WHJ6KiLaFcUWaMnbazkLpNkeQ3S": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "CLuMCemfmd9yfAfGhRCfY7vqtsDMfzB3o5dMq4NZikCH": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "CU7KWZToeHeoBhyrktTZCprYmDn2487nJyBxst6u2FbR": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "CYDJTpPvnghoQE2LQpmdGFeHduNZk3MrTn2K2eHBBKkz": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "Ca5nY64Qaa5vAnKPdrjnybmvVXGuiWqmYvokav9k5RrW": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "Cc3bpPzUvgAzdW9Nv7dUQ8cpap8Xa7ujJgLdpqGrTCu6": {
+   "name": "Busy funding service (funds traders in 9 of 14 cases checked)",
+   "kind": "service",
+   "source": "cases",
+   "cases": 9,
+   "of": 14,
+   "activity": {
+    "n": 1000,
+    "spanSec": 12954
+   }
+  },
+  "Cf6ucrhDaegGH5ragMcfVPReEC7eMHwZr13Jr2LVSvFr": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "CgDhwSizGoDz5PXR61ZaV7Ck1yEPiSXcw3FLpRj5NKc": {
+   "name": "Trading bot (trades in 9 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 9,
+   "of": 14
+  },
+  "CkxtDFNMFkwM4U49d2Y6SwJF8WmGCpqqxXtUE7o7eVAW": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "CnDnSYKYL6FiKdiuJnY98UTWcahPGTj7YNq1ZyS2mhyS": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "CrpkzhuoPeUaAy7PZt1rPjLZ9aenu5cvTm3MzLTz58Fn": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "Cs5nokgcPajPhEMsaEiXuAxBE2NNk8SKHH3Ymz9nkR4v": {
+   "name": "Trading bot (trades in 11 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 11,
+   "of": 14
+  },
+  "Cw8CFyM9FkoMi7K7Crf6HNQqf4uEMzpKw6QNghXLvLkY": {
+   "name": "Jito tip account",
+   "kind": "program",
+   "source": "docs",
+   "url": "https://docs.jito.wtf/lowlatencytxnsend/"
+  },
+  "D4CSsDUsaDXYmsn2kjds9mvdy6yP9B8tQ4Ns5NNRnXkv": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "D6N9pwUJiUBj53Byc2rCekVCNKtVJxFSEgWVPqK1BEWD": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "D8pBNrTqzgr6FNWg5umqXcG32UkiBYr5vR71GTRMfujZ": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "D9KvWi3CeUc9hAQLpBMDeFwi8NfwiJATMiTFiCepHK3S": {
+   "name": "Trading bot (trades in 11 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 11,
+   "of": 14
+  },
+  "DLGSw9uZjJiJBfLCHzq5WAawgFP5meHNShWMuLxDPNAY": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "DM2uKaqe1oAmsZJoonfS84ZxvVcD7LT15d8LtNi8QJ7k": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "DPqsobysNf5iA9w7zrQM8HLzCKZEDMkZsWbiidsAt1xo": {
+   "name": "Busy funding service (funds traders in 4 of 14 cases checked)",
+   "kind": "service",
+   "source": "cases",
+   "cases": 4,
+   "of": 14,
+   "activity": {
+    "n": 1000,
+    "spanSec": 9483
+   }
+  },
+  "DVi9JfGVXjVJEx6Skj12CGUqPE8zPzUpaj5DLAZbTN7N": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "DZbgq3yE3r41EFszV3XastvyS8j8QnmNT37nsq7sxR66": {
+   "name": "Trading bot (trades in 12 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 12,
+   "of": 14
+  },
+  "DbEuGsfCAxcJP2DxTcLPs83eHGA6VfpZFNTF2gZMN6q9": {
+   "name": "Trading bot (trades in 9 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 9,
+   "of": 14
+  },
+  "DefYnFe5WfyzNTNmrJyz4qUrPV73bvBrEBvxTb7rLAe1": {
+   "name": "Trading bot (trades in 9 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 9,
+   "of": 14
+  },
+  "DfXygSm4jCyNCybVYYK6DwvWqjKee8pbDmJGcLWNDXjh": {
+   "name": "Jito tip account",
+   "kind": "program",
+   "source": "docs",
+   "url": "https://docs.jito.wtf/lowlatencytxnsend/"
+  },
+  "DjjashiDv6uwgDcgxccGvaCajgKsXfeH5qeFAFx8nTqi": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "Dk9vfrCwmwECom1U32goPyJmFx3hnrnEW5j1VtaxvboR": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "DoAsxPQgiyAxyaJNvpAAUb2ups6rbJRdYrCPyWxwRxBb": {
+   "name": "Busy funding service (funds traders in 5 of 14 cases checked)",
+   "kind": "service",
+   "source": "cases",
+   "cases": 5,
+   "of": 14,
+   "activity": {
+    "n": 1000,
+    "spanSec": 18079
+   }
+  },
+  "DocbY8PL11Y53eaNFjDqdXRoEpJHoNSjShTK3XXBQqFK": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "DqH8MdY9ePSmWUD61AwFs4h1dJHAEmFLAGE2rjeQWR4K": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "DrcDxWxLi3i7Yd7cTyCyd44DE7pwS9BvFxSsPx1c7XTv": {
+   "name": "pump.fun protocol fee recipient",
+   "kind": "launchpad",
+   "source": "docs",
+   "url": "https://github.com/pump-fun/pump-public-docs"
+  },
+  "DttWaMuVvTiduZRnguLF7jNxTgiMBZ1hyAumKUiL2KRL": {
+   "name": "Jito tip account",
+   "kind": "program",
+   "source": "docs",
+   "url": "https://docs.jito.wtf/lowlatencytxnsend/"
+  },
+  "E2x1ewwXUwxABtFcssgxQLY6PrcRQuhLJRWPCR3WyeJb": {
+   "name": "Trading bot (trades in 10 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 10,
+   "of": 14
+  },
+  "E3kBsZ61LyDDidnSpsdJpWA62TQLGEWirAqaFgeXwuVT": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "E3x1KGHoQWpyb6zR9RRJs1CPYrdHRgxcXbX81nySppJX": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "E4qmD8GmxDH2DzbRCniPphGuAqL5mW9EdDv2vNNBsPMM": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "EAKGU6it33V5pDp483yu9wnLPZECP9CzEbrAnxcnpVt5": {
+   "name": "Trading bot (trades in 10 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 10,
+   "of": 14
+  },
+  "EAN7utdjyxhKVaqA69DRyxW5ffBhnidRZfifmfhwUgPm": {
+   "name": "pump.fun protocol fee recipient",
+   "kind": "launchpad",
+   "source": "docs",
+   "url": "https://github.com/pump-fun/pump-public-docs"
+  },
+  "EBhaauCDM5Gqc11Y8idZQRvfozqcZuSQMCjEL8WVj29P": {
+   "name": "Trading bot (trades in 9 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 9,
+   "of": 14
+  },
+  "EGiTNq9rwCpm6bhKURuswVbxCG7zT1xKfMgLXMzm67gQ": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "ELTnNjwk1kz4Vk6NWUuzwv2PtEhFcEVH54VeN6XxZTuy": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "EMKY7r6UekmmR1hREwCaPy835tCDGXGCw8fqibybgqzc": {
+   "name": "Trading bot (trades in 12 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 12,
+   "of": 14
+  },
+  "ENeWn1tue2UHwYom1XNbNdyK3LvuXiZaGUGHrDykj4z8": {
+   "name": "Trading bot (trades in 8 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 8,
+   "of": 14
+  },
+  "EP1da7vnQM29ntvZWrjLnqKDLH8V9JGU5XT484ZBQUBw": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "EZHyvGUQiptJ4wEKeR591B6uDM34pmfbJcceg88q2TwF": {
+   "name": "Trading bot (trades in 8 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 8,
+   "of": 14
+  },
+  "EZbw9MrMwGKE3PCYDos7Y7cQsaqoRAby9i18MjGjzxMk": {
+   "name": "Trading bot (trades in 8 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 8,
+   "of": 14
+  },
+  "EZtQhwNopsre8JVZZXtKqqyyxsVjpDu8trDUQq6fCjQA": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "Eg9Poo2eaJzfJRZY6c4Bs5Dt6WfeZ9vgfEw79uCjZS5B": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "EgptABTFuwot32pSnKLXRMH2sRHtMAFkp6mkTHAH4NjM": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "Eh7hTLi6iMbT55jAEYVgtN5QaSb6z9Ytzwxs2LGG5qg4": {
+   "name": "pump.fun protocol fee recipient",
+   "kind": "launchpad",
+   "source": "docs",
+   "url": "https://github.com/pump-fun/pump-public-docs"
+  },
+  "EkXxonwVB27DoBqSEnYYjNPmF83trANHNZkq6ffkRA62": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "EkynmDDCTWgdNsFFQp8hiSi49vii1MY5QRGyJ7PBryPr": {
+   "name": "Trading bot (trades in 10 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 10,
+   "of": 14
+  },
+  "Em8J3gBWapfVBGVhVipwQnLrqCvnWBnLajw6XFsFECPF": {
+   "name": "Trading bot (trades in 10 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 10,
+   "of": 14
+  },
+  "EnmPCi5pmfUQjAjgg2Gy2FMAr7GvDDGrm9mVsme27gCZ": {
+   "name": "Trading bot (trades in 8 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 8,
+   "of": 14
+  },
+  "EqYZZe1XphyJxNC812u2P3qxYt3FmYc6Rx2pwJwN7G4Q": {
+   "name": "Trading bot (trades in 8 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 8,
+   "of": 14
+  },
+  "ErL22vQ8s7FXs6os8djijoMYJEAEBdKgdtdMZF3D8Q1o": {
+   "name": "Trading bot (trades in 8 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 8,
+   "of": 14
+  },
+  "Etu245rkd5tLsWGraSa97jKZKZDTuUffCB4uYbkRHkF1": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "Eu6Vj9Ed5548aZPYG8UNMn7zzkKwcynry1wghhQXjRVY": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "EvWDJpQmzySeDgax1xBbwnt5W9hR6pQ44gD9JYENtt9S": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "Eytg5SVVcLR2npxstQLjtLgns8MZ4TTdRCBsGmjFydo4": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "EzSaXDVArRnwFynq1YJrbdDoV4BYV2rLEPNFfYPgf2cx": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "F7p3dFrjRTbtRp8FRF6qHLomXbKRBzpvBLjtQcfcgmNe": {
+   "name": "Busy funding service (funds traders in 13 of 14 cases checked)",
+   "kind": "service",
+   "source": "cases",
+   "cases": 13,
+   "of": 14,
+   "activity": {
+    "n": 1000,
+    "spanSec": 1317
+   }
+  },
+  "FBC796RnayiENcQx3pqBeALSbm1vJrRcjUZ7NfWHMAFj": {
+   "name": "Trading bot (trades in 11 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 11,
+   "of": 14
+  },
+  "FFksGQnAjvebVBXT7ash4WsDgr7PaCDhNam8Mv539GmZ": {
+   "name": "Trading bot (trades in 9 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 9,
+   "of": 14
+  },
+  "FHJnj9y8yPeRnYMq3QWcgyyptm1Yz1ct3g4we4i6zux6": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "FHpcNSe6tb2n15bAdq4BkeYWGyZKFD7yLYrH92ng7wCT": {
+   "name": "Trading bot (trades in 14 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 14,
+   "of": 14
+  },
+  "FJgorXZQZ95PG3pxzpdLKRYLqo85aabpxZEJg4VwkYVh": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "FVK6Jyc2xjAw3GEqu5GhRnwWVKAxGkERShDKpUsy7CPn": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "FdMAnBtHTmikUU4XY5oi971TLozS88AZGk7rDgKXFRij": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "FdTNcWC3bC9tX6GQycoEW2eRzpAytj9EnSdHyfcwpvjM": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "FfW5e8gKJfgaZPog6DiJoW6Kif6Fb23CokWprRhHVjV1": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "Fgej4SPuW282TdrQRfizRHAeRasNqCtAWZizL3jDqMdS": {
+   "name": "Trading bot (trades in 8 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 8,
+   "of": 14
+  },
+  "FkobSPPeBvijFvHg8RhQ5CKMVogJCrmExVSiBDGnNqiC": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "Fn9n3ftUzjhcmoLwXbTqJdATzamCp3xPEu4LmLSS8ELr": {
+   "name": "Trading bot (trades in 13 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 13,
+   "of": 14
+  },
+  "FoyQHhyRXSmDJH8Nfa5YfNYn62bJXzWZYh3hkKmH5EMt": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "FpwQQhQQoEaVu3WU2qZMfF1hx48YyfwsLoRgXG83E99Q": {
+   "name": "Busy funding service (funds traders in 4 of 14 cases checked)",
+   "kind": "service",
+   "source": "cases",
+   "cases": 4,
+   "of": 14,
+   "activity": {
+    "n": 1000,
+    "spanSec": 13065
+   }
+  },
+  "Fs9RN3wAsuJKPbTmtX5eek1bhW5krNH8RkQxkFAtgNfR": {
+   "name": "Trading bot (trades in 13 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 13,
+   "of": 14
+  },
+  "Fso3Ggq2Um1pQT6Uzq8wDicgRh62vANYZUT8uqJd2fXh": {
+   "name": "pump.fun protocol fee recipient",
+   "kind": "launchpad",
+   "source": "docs",
+   "url": "https://github.com/pump-fun/pump-public-docs"
+  },
+  "FsoFA5DHpAdT3Bj2qwnog8EXjn8Zd23rdVEzmK6uewi8": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "FtFwu7Q8ERg2ErqMxqqxuRW5JPepMTdoDDjUW6CWKaQd": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "FxPeUcKhAst5dTyELKk7aMHKLLP1BCxw6eynCKRQJfzx": {
+   "name": "Trading bot (trades in 8 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 8,
+   "of": 14
+  },
+  "G2kEFJEm4YkJW9MjTLLsD5nWw4bbAse6uXpdF2aN5wnq": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "G3A4eyKyhAyAFro3r8LsoPaBprMstUJYeWtjnjsDhcRL": {
+   "name": "Trading bot (trades in 10 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 10,
+   "of": 14
+  },
+  "G4XdNvkZBdS8Wv7Hjs6CrhJFupKVSSZJeBFnaxHMMh4j": {
+   "name": "Trading bot (trades in 8 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 8,
+   "of": 14
+  },
+  "G8x8BHYV5CZ3AVRV3UuoFvmwYo153MwP1pc4xewVExff": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "G9Fqkj41XUPjz5yr4iDAxn97wn6QiDmZ86qc86VXNU9t": {
+   "name": "Trading bot (trades in 9 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 9,
+   "of": 14
+  },
+  "G9PvVCC9SDb2rKmN7scaH9B5UDFKggJeAL9NZRRzsk4F": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "GDAtwgeoSik1aAnqPSehe8mgL4fZRhQmYfyxGw5tZ7tX": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "GJGzHR2CeXt7CgHZYwrceHAHmXahcqYSEJ4xwG5Jgnzx": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "GKojeCGNKrbmK4t9xpVf9hmr6rdicqtxHFsRHvL7bmpE": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "GLf82418u3jtRDrbZeCm2p2xNrq1M38NgejuCe8XhXdh": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "GRiQVZPbsikDFa5gkurYtCP91TDYkY6qF4vsFh4LohPj": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "GUVDBnrgd4TseV98fCg6h45xHf37H5WGKeBKGu6imF7R": {
+   "name": "Trading bot (trades in 9 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 9,
+   "of": 14
+  },
+  "Gei8HrBL3Lj3tjSMZCYxH8FE1Ebh2wEi7FUFZZKyUmHo": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "GhnGx1tLLdapbJ7CvAUtmfkQqYN94UyiFno1wAqWJTcR": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "Ghqi4rwQSirGsdSMyov2W4VNqbK2KngHb9jp34LRyQeu": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "Giza5bQKwBp4SSaWQ3JqbYECpxys5VGskzzXEvWsMkBN": {
+   "name": "Trading bot (trades in 8 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 8,
+   "of": 14
+  },
+  "GkwjFGAqsSHj3NyLSr5swwUimkYFbqk6KJbdSaTYVcDR": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "GpFgPBsbCJ2g9ZQXBK86py6ap6jATMeV9LdUoi2PAUYD": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "GpHQCGwAsRvTnKMPuGNQAfAX4ZAQ8jW4ujUh5kX7Tija": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "GpnZB6z6chn1upRvUv3AwApigpFTfFRu4sAHRFiW5XCC": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "Grozoe2Lk9yu7kWPcCMuWEbrnuBYseBExkYAuHPRJUdJ": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "GxhMzqiA6T3Hauh4uQWYBEaxHsKhXGpa9pcj4UZcbt7c": {
+   "name": "Trading bot (trades in 11 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 11,
+   "of": 14
+  },
+  "H4KUd6B32QxCVNeNfQqaMa9brNa74qYTfj4qvSkjB3ud": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "H6EtpNNizCppByyt5Jj5bmpm1GN9MMpBoycBzDhiWrQS": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "H8sMJSCQxfKiFTCfDR3DUMLPwcRbM61LGFJ8N4dK3WjS": {
+   "name": "Busy funding service (funds traders in 5 of 14 cases checked)",
+   "kind": "service",
+   "source": "cases",
+   "cases": 5,
+   "of": 14,
+   "activity": {
+    "n": 1000,
+    "spanSec": 11692
+   }
+  },
+  "H9SaZazTkfFYgqXoEYDzfQNVLnDLph7C65BB4vX9c9Sw": {
+   "name": "Trading bot (trades in 13 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 13,
+   "of": 14
+  },
+  "HDUApJgLvgydExUht2MpEwfGmB1z8ifBHm2HjRF2d7Ce": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "HFX2dqzyQeRAdkjp41D4qThfsPPSyBDkVoruBr93zhY9": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "HFmxWY5wxrPeLwmibqZmkDtN4KhYrfaXekxZLCgcS3Zc": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "HFqU5x63VTqvQss8hp11i4wVV8bD44PvwucfZ2bU7gRe": {
+   "name": "Jito tip account",
+   "kind": "program",
+   "source": "docs",
+   "url": "https://docs.jito.wtf/lowlatencytxnsend/"
+  },
+  "HL9rRBGSQRaeCqCXtFcraHBkx2mLBHnGEQpNqiPpuk3b": {
+   "name": "Trading bot (trades in 9 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 9,
+   "of": 14
+  },
+  "HMe5zRnABjEU3mRvics2yQVmUtovGGd4RrGtHkQaNSHL": {
+   "name": "Trading bot (trades in 10 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 10,
+   "of": 14
+  },
+  "HRGDSrBuCW8ZLFaGHEhbuebQRpT2dVGEiZ1uYQZFgSbE": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "HTbmNcdJZeMxfRdzw7BGYAC5FbeCapxqyPrRWkEFVpFX": {
+   "name": "Trading bot (trades in 10 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 10,
+   "of": 14
+  },
+  "HZBmjtgG8MDownvB9wTLTRN2stjozUBwDaBUhUpybvrm": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "HkUarWAnv3w2FMUNdQhn6FCMm45mwk9bd5pMYEXCQZqj": {
+   "name": "Trading bot (trades in 9 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 9,
+   "of": 14
+  },
+  "Hu288kVFa9j6FEwvtH1aotq53W55d2yWiH4draFnB5Xe": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "HwEKcgZhVgyQMsw12eQH3JLotGBxqVdbiTEbHeFATXPR": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "HyCsff1StSGuNwbQksnXw5v2gkNqMvzBmzsiW8avDQ7D": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "J1apjCV3FBDd5ZzpS6AzJSYyNUtRXzzppBfHDaQA1YGL": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "J6YEG5cmN3jbDy2BhMmvE59h9Ar8t84A9uYa5R5icKix": {
+   "name": "Trading bot (trades in 10 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 10,
+   "of": 14
+  },
+  "J9E7jKgHsi1vubSwwi7qUXtD5hXNnHxpJDx4y7DAs5AL": {
+   "name": "Trading bot (trades in 9 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 9,
+   "of": 14
+  },
+  "JCXCd9bYnKoAtNEJHUT61ujp7Uk2fHHwgbpXEG23fBuv": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "Luckywzbt7nYBhmEZLnzqAsQmRE8bMmgyduxsP5kktR": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "M3rrormwkUUHAKdviFPqniRrva4h3d5xw8j1uo31ZpH": {
+   "name": "Trading bot (trades in 11 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 11,
+   "of": 14
+  },
+  "Q1ezeT33g3crBAsxDr8EnRwZMBPs7deeJhM17EXthEw": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "RYZx65SnhbihtCE1i4NVezVBayyTzxPBmk2AQu86TRu": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "SJKcwYrBTFkwg1m5YN9jJdS1AjayPfxKfnsu6haVAHU": {
+   "name": "Trading bot (trades in 8 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 8,
+   "of": 14
+  },
+  "SQHK48QT8SY1vYN44iXji7wQ6CJek8AjfX6mBp47TZq": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "STorreSu8X6yPLmiEScNHSGDinqV7j84hWjmvH9SPwk": {
+   "name": "Trading bot (trades in 12 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 12,
+   "of": 14
+  },
+  "UY4dJKULfbfQDnRdGNcWfi8uBp9CDhRUUTL2Hv2uzTU": {
+   "name": "Trading bot (trades in 9 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 9,
+   "of": 14
+  },
+  "WT912eZXuNnUnpNBhTGC22mkUqd3HJK84tWCPh7QxEc": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "ZPYAJfWjUJ5uEnmNq3QiejwVtuu7XAFxJbnpvqwNunT": {
+   "name": "Trading bot (trades in 11 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 11,
+   "of": 14
+  },
+  "bKtWsKTnkRpw7Ps5KE9PbCkawtPAtzn2oSGeQBRv296": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "bummy2yjrb69HLXZB1cbqLLvvd7YE9qk314kufx3UzK": {
+   "name": "Trading bot (trades in 10 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 10,
+   "of": 14
+  },
+  "echoCq3kEjd1UaHD2W9qbUwVzYKoZf4xBc7STvZ8yQn": {
+   "name": "Trading bot (trades in 7 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 7,
+   "of": 14
+  },
+  "g5HcBNwSo2GyeKwdsgLzCrmqeB3KeihLd87nS79kDaG": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "haqq6qnVBCZt97amh9VUFZRFCkD6NJxoYifacCuqqqq": {
+   "name": "Trading bot (trades in 13 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 13,
+   "of": 14
+  },
+  "iGdFcQoyR2MwbXMHQskhmNsqddZ6rinsipHc4TNSdwu": {
+   "name": "Busy funding service (funds traders in 5 of 14 cases checked)",
+   "kind": "service",
+   "source": "cases",
+   "cases": 5,
+   "of": 14,
+   "activity": {
+    "n": 1000,
+    "spanSec": 7957
+   }
+  },
+  "kEFiAX3jo5NmemysQov342TZ9mGh6yp92GDRjhA8XDf": {
+   "name": "Trading bot (trades in 12 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 12,
+   "of": 14
+  },
+  "mpXCgPfi9ZBc5jGU8NcpTRiBENuQC5UoNWj1dKcQkeo": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "nnnBBfAqeTnJgxMjNgUGquNFSYnw5CbcpemU89tznUj": {
+   "name": "Trading bot (trades in 9 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 9,
+   "of": 14
+  },
+  "nnnFV4D5oHRRNjntDpyjrCp27ytxiEDWZGMySEFrKti": {
+   "name": "Trading bot (trades in 10 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 10,
+   "of": 14
+  },
+  "nnnLxEzVBJNaC7ZFCDeQTjFv4gCVGq1sS9Q6u6oPSUA": {
+   "name": "Trading bot (trades in 9 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 9,
+   "of": 14
+  },
+  "nnnPeUdKo9Sp2L29cn3hNDgCFutijnVMhuCRdEjiU9p": {
+   "name": "Trading bot (trades in 9 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 9,
+   "of": 14
+  },
+  "nsgD2EyrAkkRdSB8LanF53BtjxTdMJpMyMrJbgNW8HQ": {
+   "name": "Trading bot (trades in 5 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 5,
+   "of": 14
+  },
+  "oooooooo7Rgbh9WYUQVMQ3buNyMXox4Xfa3i6SW1job": {
+   "name": "Trading bot (trades in 6 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 6,
+   "of": 14
+  },
+  "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA": {
+   "name": "PumpSwap AMM program (pump.fun)",
+   "kind": "program",
+   "source": "docs",
+   "url": "https://github.com/pump-fun/pump-public-docs/tree/main/idl"
+  },
+  "pfeeUxB6jkeY1Hxd7CsFCAjcbHA9rWtchMGdZ6VojVZ": {
+   "name": "pump.fun fee program",
+   "kind": "program",
+   "source": "docs",
+   "url": "https://github.com/pump-fun/pump-public-docs/tree/main/idl"
+  },
+  "sssssDdMNAWKingjpEojkTNdVuZrBe7FsJLaGtexe7d": {
+   "name": "Trading bot (trades in 10 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 10,
+   "of": 14
+  },
+  "ssssssA47RhvLY4jkMQFZBTjiSoL5gUr4b8QbnB5thY": {
+   "name": "Trading bot (trades in 11 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 11,
+   "of": 14
+  },
+  "sssssv2ivFNk1ogpBnEkcijSHzvib5vKfhiJMhRT2NT": {
+   "name": "Trading bot (trades in 11 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 11,
+   "of": 14
+  },
+  "ssssswdk4RR8HqkE3uwUWzDbd6mXFTTPjcXBKNzQ57E": {
+   "name": "Trading bot (trades in 11 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 11,
+   "of": 14
+  },
+  "strmRqUCoQUgGUan5YhzUZa6KqdzwX5L6FpUxfmKg5m": {
+   "name": "Streamflow token lock and vesting program",
+   "kind": "program",
+   "source": "docs",
+   "url": "https://github.com/streamflow-finance/js-sdk/blob/master/packages/stream/solana/constants.ts"
+  },
+  "wJDv8gqP8TFqUJdLGdrVpEA1vJ8sdMWiqkHT9ubCEmn": {
+   "name": "Trading bot (trades in 8 of 14 cases checked)",
+   "kind": "bot",
+   "source": "cases",
+   "cases": 8,
+   "of": 14
+  }
+ }
+}

@@ -3,24 +3,64 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Rug Detective: on-chain investigations of Solana token crashes</title>
-  <meta name="description" content="An agent that investigates Solana token crashes with CoinGecko on-chain data and Solana RPC, and backs every claim with transactions.">
+  <title>Rug Detective: an AI agent that investigates Solana token crashes</title>
+  <meta name="description" content="An AI agent that investigates Solana token crashes with CoinGecko on-chain data and Solana transactions, and links every claim to the transaction behind it.">
+  <meta name="theme-color" content="#0b0b0b">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Rug Detective">
+  <meta property="og:title" content="Rug Detective: an AI agent that investigates Solana token crashes">
+  <meta property="og:description" content="Paste a Solana token address. The agent reads every trade from the CoinGecko API, traces the wallets on Solana and shows the transaction behind every claim.">
+  <meta property="og:url" content="https://rug-detective-weld.vercel.app">
+  <meta property="og:image" content="https://rug-detective-weld.vercel.app/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Rug Detective: a case file with a PROVEN stamp, a crashing price line and numbered evidence">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Rug Detective: an AI agent that investigates Solana token crashes">
+  <meta name="twitter:description" content="Every on-chain claim links to its Solana transaction. On-chain data from the CoinGecko API.">
+  <meta name="twitter:image" content="https://rug-detective-weld.vercel.app/og.png">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <header class="top">
-    <a class="brand" href="/">Rug Detective<span>Solana token forensics</span></a>
-    <form class="search" id="search">
-      <input id="mint" name="mint" placeholder="Paste a Solana token address" autocomplete="off" spellcheck="false" aria-label="Solana token address">
-      <button class="btn" type="submit">Investigate</button>
-    </form>
-    <div class="status-line" id="status"></div>
+  <a class="sr-only skip-link" href="#app">Skip to the content</a>
+  <header class="site-head">
+    <div class="head-inner">
+      <a class="brand" href="/" data-nav aria-label="Rug Detective, home">
+        <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+          <rect width="32" height="32" rx="8" fill="#191919"/>
+          <circle cx="13.5" cy="13.5" r="8.2" fill="#0b0b0b" stroke="#338ced" stroke-width="2.6"/>
+          <polyline points="8.6,15.2 11,12.6 13.2,13.9 15.6,8.9 18.1,16.8" fill="none" stroke="#ff6b6b" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M19.8 19.8 L26 26" stroke="#338ced" stroke-width="3.4" stroke-linecap="round"/>
+        </svg>
+        <span>Rug Detective</span>
+      </a>
+      <form class="top-search" id="top-search" role="search">
+        <input id="top-mint" name="mint" placeholder="Paste a Solana token address" autocomplete="off" spellcheck="false" aria-label="Solana token address">
+        <button class="btn" type="submit">Investigate</button>
+      </form>
+      <nav class="site-nav" aria-label="Main">
+        <a href="/" data-nav>Cases</a>
+        <a href="/agent" data-nav>Agent</a>
+        <a href="https://github.com/chotimontheway/rug-detective#how-it-works" target="_blank" rel="noopener noreferrer">How it works</a>
+        <a href="https://github.com/chotimontheway/rug-detective" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="#" data-video hidden target="_blank" rel="noopener noreferrer">Video</a>
+      </nav>
+      <a class="agent-chip" id="agent-chip" href="/agent" data-nav hidden><span class="chip-dot" aria-hidden="true"></span><span class="chip-text">Agent</span></a>
+    </div>
   </header>
-  <main id="app"></main>
-  <footer>
-    On-chain data powered by <a href="https://www.geckoterminal.com" rel="noopener">GeckoTerminal</a> through the <a href="https://www.coingecko.com/en/api" rel="noopener">CoinGecko API</a>; transactions verified on Solana RPC.
-    Findings describe on-chain behaviour; they are not financial advice.
+  <main id="app" tabindex="-1"></main>
+  <footer class="site-foot">
+    <div class="foot-inner">
+      <p class="foot-attrib">On-chain data powered by <a href="https://www.geckoterminal.com" target="_blank" rel="noopener noreferrer">GeckoTerminal</a> through the <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer">CoinGecko API</a>; transactions verified on Solana.</p>
+      <p class="foot-links">
+        <a href="https://github.com/chotimontheway/rug-detective" target="_blank" rel="noopener noreferrer">Source on GitHub</a>
+        <a href="https://github.com/chotimontheway/rug-detective#readme" target="_blank" rel="noopener noreferrer">README</a>
+        <a href="https://github.com/chotimontheway/rug-detective#how-it-works" target="_blank" rel="noopener noreferrer">How it works</a>
+        <a href="#" data-video hidden target="_blank" rel="noopener noreferrer">Demo video</a>
+      </p>
+      <p>Findings describe on-chain behaviour; they are not financial advice.</p>
+    </div>
   </footer>
   <script type="module" src="/app.js"></script>
 </body>
