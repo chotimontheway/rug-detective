@@ -163,6 +163,24 @@ function demoNote() {
       extLink(L.REPO, 'source and setup on GitHub'), '.'));
 }
 
+// The stamp a case wears (L.stampInfo): its level, or the neutral tie variant (PROVEN TIE, LIKELY TIE)
+// when fewer than 3 of its group sold in the crash. item is a full case file or a case list item.
+function caseStamp(item, opts = {}) {
+  const s = L.stampInfo(item);
+  const el = stamp(s.key, { ...opts, label: s.help });
+  if (s.variant) { el.classList.add(`st-${s.variant}`); el.textContent = s.text; }
+  return el;
+}
+// A card's verdict: the headline of the label (L.verdictParts), then its short notes (L.cardNotes: that
+// other groups sold in the crash, what a signal or no-group label says of the groups, or a tie's rule).
+// The whole label stays in the headline's tooltip and on the case page.
+function cardVerdict(item, cls) {
+  const text = String((item && item.verdict && item.verdict.label) || '');
+  const p = L.verdictParts(text);
+  return [h('p', { class: cls, title: p.rest.length ? text : null }, p.head),
+    ...L.cardNotes(item).map(line => h('p', { class: 'card-note' }, line))];
+}
+
 // a sortable table: sortable headers are buttons with aria-sort and an arrow; the first column sticks
 function sortableTable(cols, rows, { page = Infinity, label = 'Table', sticky = true } = {}) {
   let key = null, dir = -1, shown = page;
@@ -218,13 +236,13 @@ async function showHome(tk) {
   const hero = h('section', { class: 'hero' },
     h('div', { class: 'hero-main' },
       h('p', { class: 'eyebrow' }, 'Solana token forensics'),
-      h('h1', {}, 'An AI agent that investigates Solana token crashes and shows the transaction behind every claim.'),
+      h('h1', {}, 'An AI agent that investigates Solana token crashes and links every wallet tie to the transaction behind it.'),
       h('p', { class: 'lede' }, 'Paste a token address. The agent pulls every trade from the CoinGecko API, traces on Solana who funded the dev, the launch buyers and the dump sellers, follows the SOL back out, and grades only what the transactions prove.'),
       form, examples,
       h('ul', { class: 'proof-points' },
         h('li', {}, h('b', {}, 'Every trade'), ' from the CoinGecko API, including the ones it hides as anomalous'),
         h('li', {}, h('b', {}, 'Every on-chain claim'), ' links to its Solana transaction'),
-        h('li', {}, h('b', {}, 'Strict levels:'), ' proven, likely, signal, or no group'))),
+        h('li', {}, h('b', {}, 'Strict levels:'), ' proven, likely, signal, or no group; a TIE stamp marks tied wallets that are not named as the cause of the crash'))),
     heroCase);
   // the agent's status as a slim strip under the hero
   const agentStrip = h('section', { class: 'agent-strip', 'aria-labelledby': 'ap-title' },
@@ -233,6 +251,8 @@ async function showHome(tk) {
   const stats = h('section', { class: 'stats', 'aria-label': 'Case statistics' });
   const filters = h('div', { class: 'filters', role: 'group', 'aria-label': 'Filter cases by verdict' });
   const grid = h('div', { class: 'case-grid' }, loading('Loading cases...'));
+  // what a tie stamp means, under the heading, once the list holds a tie
+  const legend = h('p', { class: 'stamp-legend', hidden: true });
   const demoSlot = h('div', {}, isDemo() ? demoNote() : null);
   watchStatus(() => {
     renderAgentPanel(agentStrip.querySelector('.ap-body'));
@@ -243,7 +263,7 @@ async function showHome(tk) {
     agentStrip,
     demoSlot,
     stats,
-    h('section', { class: 'cases-sec', 'aria-labelledby': 'h-cases' }, h('div', { class: 'sec-head row' }, h('h2', { id: 'h-cases' }, 'Case files'), filters), grid),
+    h('section', { class: 'cases-sec', 'aria-labelledby': 'h-cases' }, h('div', { class: 'sec-head row' }, h('h2', { id: 'h-cases' }, 'Case files'), filters), legend, grid),
     howItWorks());
   renderAgentPanel(agentStrip.querySelector('.ap-body'));
   let list;
@@ -253,7 +273,7 @@ async function showHome(tk) {
   if (stale(tk)) return;
   if (!Array.isArray(list) || !list.length) { grid.replaceChildren(h('p', { class: 'muted' }, 'No cases yet. Paste a token address above.')); noHeroCase(); return; }
   renderStats(stats, list);
-  renderGrid(grid, filters, list);
+  renderGrid(grid, filters, list, legend);
   const top = L.pickFeatured(list);
   if (top) renderHeroCase(heroCase, top, tk, noHeroCase); else noHeroCase();
 }
@@ -299,14 +319,18 @@ function renderAgentPanel(body) {
 
 // counted by the stamp each card wears, the same rule as the filter chips (Pois is "not a crash" in both)
 const STAMP_WORD = { proven: 'proven', likely: 'likely', signal: 'signal', none: 'no group', inconclusive: 'inconclusive', notcrash: 'not a crash' };
+// how many of a level's cases wear the tie stamp, in words: "7 of them ties", "1 of them a tie"
+const tiesText = n => `${fmtNum(n)} of them ${n === 1 ? 'a tie' : 'ties'}`;
 function renderStats(box, list) {
   const st = L.caseStats(list);
-  const cell = (key, n, label) => h('div', { class: `stat sc-${key}` }, h('span', { class: 'stat-n' }, fmtNum(n)), h('span', { class: 'stat-k' }, key !== 'total' && key !== 'watch' ? h('i', { class: `mk mk-${key}`, 'aria-hidden': 'true' }) : null, label));
+  const cell = (key, n, label, sub) => h('div', { class: `stat sc-${key}` }, h('span', { class: 'stat-n' }, fmtNum(n)),
+    h('span', { class: 'stat-k' }, key !== 'total' && key !== 'watch' ? h('i', { class: `mk mk-${key}`, 'aria-hidden': 'true' }) : null, label),
+    sub ? h('span', { class: 'stat-sub' }, sub) : null);
   const keys = L.STAMP_ORDER.filter(k => k !== 'notcrash' || st.byKey.notcrash > 0);
   box.classList.toggle('n8', keys.length === 6);
   box.replaceChildren(
     cell('total', st.total, st.total === 1 ? 'case on file' : 'cases on file'),
-    ...keys.map(k => cell(k, st.byKey[k], STAMP_WORD[k])),
+    ...keys.map(k => cell(k, st.byKey[k], STAMP_WORD[k], st.ties[k] ? tiesText(st.ties[k]) : null)),
     cell('watch', st.watch, 'found by the agent'));
 }
 
@@ -317,26 +341,29 @@ const sourceText = src => (src === 'watch' ? 'Found by the agent' : src === 'mcp
 const cardDate = c => L.toSec(c.investigatedAt) ?? L.toSec(c.generatedAt);
 
 function caseCard(c) {
-  const key = L.verdictKey(c.verdict);
   return h('a', { class: 'card case-card', href: `/case/${c.mint}`, 'data-nav': '' },
     h('div', { class: 'cc-top' }, tokenImage(c.image, c.name),
       h('div', { class: 'cc-name' }, h('span', { class: 'name' }, L.maskProfanity(c.name || 'Unknown token')), c.symbol ? h('span', { class: 'sym' }, L.maskProfanity(c.symbol)) : null),
-      stamp(key, { small: true })),
-    h('p', { class: 'cc-label' }, (c.verdict && c.verdict.label) || ''),
+      caseStamp(c, { small: true })),
+    cardVerdict(c, 'cc-label'),
     h('p', { class: 'cc-fall' }, L.isFiniteNumber(c.drawdownPct) ? `Fell ${fmtPct(c.drawdownPct)} from a ${fmtUsd(c.peakMcap)} peak` : ''),
     h('p', { class: 'cc-foot' }, sourceText(c.source), cardDate(c) ? ` · ${L.utcDayYear(cardDate(c))}` : ''));
 }
 
-function renderGrid(grid, filters, list) {
+// the filters stay by level (the stamp key); a level with ties says how many, and the legend says what
+// a tie stamp means, so "Proven (10)" never reads as 10 rugs beside 7 grey PROVEN TIE cards
+function renderGrid(grid, filters, list, legend) {
   const keyOf = c => L.verdictKey(c.verdict);
   const keys = ['proven', 'likely', 'signal', 'none', 'inconclusive', 'notcrash'];
   const label = { proven: 'Proven', likely: 'Likely', signal: 'Signal', none: 'No group', inconclusive: 'Inconclusive', notcrash: 'Not a crash' };
+  const ties = L.caseStats(list).ties;
+  if (legend) { legend.textContent = L.STAMP_HELP.tie; legend.hidden = !(ties.proven || ties.likely); }
   let cur = 'all';
   const draw = () => {
     filters.replaceChildren(
       h('button', { type: 'button', 'aria-pressed': String(cur === 'all'), onclick: () => { cur = 'all'; draw(); } }, `All (${list.length})`),
       ...keys.filter(k => list.some(c => keyOf(c) === k)).map(k => h('button', { type: 'button', 'aria-pressed': String(cur === k), title: L.STAMP_HELP[k] || null, onclick: () => { cur = k; draw(); } },
-        h('i', { class: `mk mk-${k}`, 'aria-hidden': 'true' }), `${label[k]} (${list.filter(c => keyOf(c) === k).length})`)));
+        h('i', { class: `mk mk-${k}`, 'aria-hidden': 'true' }), `${label[k]} (${list.filter(c => keyOf(c) === k).length}${ties[k] ? `, ${fmtNum(ties[k])} ${ties[k] === 1 ? 'tie' : 'ties'}` : ''})`)));
     grid.replaceChildren(...(cur === 'all' ? list : list.filter(c => keyOf(c) === cur)).map(caseCard));
   };
   draw();
@@ -350,7 +377,6 @@ async function renderHeroCase(box, item, tk, fail) {
   if (stale(tk)) return;
   const t = c.token || {};
   const g = L.operatorGroup(c);
-  const key = L.verdictKey(c.verdict);
   const nums = [];
   if (g) nums.push(['Operator wallets', fmtNum((g.members || []).length)]);
   // "up to" as a small prefix above the amount, as in the tiles, so the amount never wraps on a phone
@@ -363,8 +389,8 @@ async function renderHeroCase(box, item, tk, fail) {
     h('div', { class: 'hc-head' }, tokenImage(t.image, t.name),
       h('div', { class: 'hc-id' },
         h('h2', {}, h('a', { href: `/case/${c.mint}`, 'data-nav': '' }, L.maskProfanity(t.name || 'Unknown token')), t.symbol ? h('span', { class: 'sym' }, L.maskProfanity(t.symbol)) : null),
-        h('p', { class: 'hc-label' }, (c.verdict && c.verdict.label) || '')),
-      stamp(key)),
+        cardVerdict(c, 'hc-label')),
+      caseStamp(c)),
     h('div', { class: 'hc-chart' }, sparkline(c),
       L.isFiniteNumber(c.market && c.market.drawdownPct) && peak && L.isFiniteNumber(peak.mcap)
         ? h('p', { class: 'hc-cap' }, `Market cap from launch to crash: fell ${fmtPct(c.market.drawdownPct)} from a ${fmtUsd(peak.mcap)} peak.`) : null),
@@ -424,8 +450,10 @@ function noCase(mint, err) {
 
 function renderCase(c, raw, tk) {
   const t = c.token || {};
-  // the stamp word, not the whole verdict label (a signal label can run to 300 characters)
-  const word = STAMP_WORD[L.verdictKey(c.verdict)] || 'case';
+  // the stamp word, not the whole verdict label (a signal label can run to 300 characters), with "tie"
+  // when the stamp wears it ("Proven tie"), so a tab or a shared link never says more than the stamp
+  const si = L.stampInfo(c);
+  const word = `${STAMP_WORD[si.key] || 'case'}${si.variant === 'tie' ? ' tie' : ''}`;
   document.title = `${t.name || 'Token'} (${t.symbol || '?'}): ${word[0].toUpperCase()}${word.slice(1)} | Rug Detective`;
   const findingNo = new Map((c.findings || []).map((f, i) => [f.id, i + 1]));
   const sealSec = h('section', { id: 'sec-seal', class: 'sec', hidden: true, 'aria-labelledby': 'h-seal' });
@@ -477,6 +505,10 @@ function caseHeader(c) {
     inWindow ? `Token created ${L.utcStampS(launchT)}` : null,
   ].filter(Boolean);
   const notes = [];
+  // a tie: one line first, in ink, says what its stamp commits to (in place of the level's line and of
+  // crashNote, whose count it carries when the label does not say how many sold)
+  const tie = L.tieNote(c);
+  if (tie) notes.push(h('p', { class: 'verdict-note tie-def' }, tie));
   if (v.level === 'inconclusive') {
     const tf = L.traceFailureText(c.dataQuality);
     notes.push(h('p', { class: 'verdict-note' }, `The agent could not finish enough wallet traces to decide${tf ? `: ${tf}` : ''}. The verdict stays open until those traces succeed.`));
@@ -484,10 +516,14 @@ function caseHeader(c) {
   if (v.crashed === false) notes.push(h('p', { class: 'verdict-note' }, `The price did not crash in this window${L.isFiniteNumber(c.market && c.market.drawdownPct) ? ` (its biggest fall from the peak was ${fmtPct(c.market.drawdownPct)})` : ''}, so there is no dump to explain.`));
   if (v.level === 'none' && v.crashed !== false) notes.push(h('p', { class: 'verdict-note' }, 'No group is not a clean bill of health: wallets funded from exchanges or older wallets cannot be linked by funding alone.'));
   // a proven or likely verdict whose group did not sell in the crash says so, next to the stamp
-  const cn = L.crashNote(c);
+  const cn = tie ? null : L.crashNote(c);
   if (cn) notes.push(h('p', { class: 'verdict-note crash-note' }, cn));
   // what the stamp commits to, in one line
-  if (L.STAMP_HELP[key]) notes.push(h('p', { class: 'verdict-note stamp-def' }, L.STAMP_HELP[key]));
+  if (!tie && L.STAMP_HELP[key]) notes.push(h('p', { class: 'verdict-note stamp-def' }, L.STAMP_HELP[key]));
+  // the label as a short headline (the first clause, with whether that group sold in the crash) and
+  // the other clauses as plain detail lines under it (a signal's burst clause after "In that burst: ")
+  const label = v.label || 'No verdict';
+  const vp = L.verdictParts(label);
   return h('section', { id: 'sec-verdict', class: 'card case-head', 'aria-labelledby': 'h-verdict' },
     h('div', { class: 'folder-tab' }, h('span', {}, 'Case file'), h('span', { class: 'tab-src' }, sourceText(c.source))),
     h('div', { class: 'token-head' }, tokenImage(t.image, t.name, 'lg'),
@@ -495,7 +531,11 @@ function caseHeader(c) {
         h('h1', { id: 'h-verdict', tabindex: '-1' }, t.name || 'Unknown token', t.symbol ? h('span', { class: 'sym' }, t.symbol) : null),
         h('div', { class: 'mint-row' }, h('span', { class: 'mono mint' }, c.mint), copyButton(c.mint, 'mint address'),
           h('span', { class: 'mint-links' }, extLink(solscanToken(c.mint), 'Solscan'), extLink(geckoToken(c.mint), 'GeckoTerminal'))))),
-    h('div', { class: 'verdict' }, stamp(key), h('div', { class: 'verdict-text' }, h('p', { class: 'verdict-label' }, v.label || 'No verdict'), notes)),
+    // the stamp sits in a fixed column at the top, so every headline starts at the same place
+    h('div', { class: 'verdict' }, h('div', { class: 'verdict-mark' }, caseStamp(c)), h('div', { class: 'verdict-text' },
+      h('p', { class: 'verdict-label' }, vp.head),
+      L.verdictDetails(label).map(d => h('p', { class: 'verdict-detail' }, d.lead ? h('span', { class: 'vd-lead' }, d.lead) : null, d.text)),
+      notes)),
     h('ul', { class: 'case-meta' }, meta.map(m => h('li', {}, m))));
 }
 
@@ -1115,18 +1155,23 @@ function agentIntro(a) {
     h('p', { class: 'lede' }, base + seal));
 }
 
-// byKey counts the stamp each case wears (as on the home page), so "not a crash" has its own row
-function levelBars(byKey, total, watchCount) {
+// byKey counts the stamp each case wears (as on the home page), so "not a crash" has its own row; ties
+// (L.caseStats, from the case list) are the slate end of the proven and likely bars, as the cards show them
+function levelBars(byKey, total, watchCount, ties) {
   const keys = L.STAMP_ORDER.filter(k => k !== 'notcrash' || (byKey.notcrash || 0) > 0);
   const max = Math.max(1, ...keys.map(k => byKey[k] || 0));
+  const tieOf = k => (ties && ties[k]) || 0;
+  const tieParts = ['proven', 'likely'].filter(k => tieOf(k) > 0).map(k => `${fmtNum(tieOf(k))} ${k}`);
   return h('div', { class: 'card' },
     h('ul', { class: 'level-bars' }, keys.map(k => h('li', {},
       h('span', { class: 'lb-name' }, h('i', { class: `mk mk-${k}`, 'aria-hidden': 'true' }), k === 'notcrash' ? 'Not a crash' : L.LEVEL[k].badge),
-      h('span', { class: 'lb-track' }, h('span', { class: `lb-fill lf-${k}`, dataset: { w: String((byKey[k] || 0) / max) } })),
+      h('span', { class: 'lb-track' }, h('span', { class: `lb-fill lf-${k}`, dataset: { w: String((byKey[k] || 0) / max) } },
+        tieOf(k) ? h('span', { class: 'lb-tie', dataset: { w: String(tieOf(k) / byKey[k]) } }) : null)),
       h('span', { class: 'lb-n' }, fmtNum(byKey[k] || 0))))),
-    h('p', { class: 'muted small' }, `${fmtNum(total)} case${total === 1 ? '' : 's'} on file${watchCount != null ? `, ${fmtNum(watchCount)} found by watch mode` : ''}.`));
+    h('p', { class: 'muted small' }, `${fmtNum(total)} case${total === 1 ? '' : 's'} on file${watchCount != null ? `, ${fmtNum(watchCount)} found by watch mode` : ''}.`,
+      tieParts.length ? ` The slate end of a bar counts the ties (PROVEN TIE, LIKELY TIE: ${tieParts.join(', ')}), groups not named as the cause of the crash.` : ''));
 }
-function sizeBars(root) { for (const el of root.querySelectorAll('.lb-fill')) el.style.width = `${Math.round(Number(el.dataset.w) * 100)}%`; }
+function sizeBars(root) { for (const el of root.querySelectorAll('.lb-fill, .lb-tie')) el.style.width = `${Math.round(Number(el.dataset.w) * 100)}%`; }
 
 function renderAgentMissing(err, list) {
   const st = L.caseStats(list);
@@ -1139,7 +1184,7 @@ function renderAgentMissing(err, list) {
         ? h('p', {}, 'This copy of the site serves saved cases only, so it has no agent wallet, seal feed or scan log. On the self-hosted server the agent scans CoinGecko for crashed pump.fun pools on a timer and opens the steepest crash on its own; with an agent wallet set, it writes each finished case to Solana as a seal.')
         : h('p', { class: 'error' }, err.message || 'Unknown error'),
       h('div', { class: 'actions' }, extLink(L.REPO, 'Source and setup on GitHub'), missing ? null : h('button', { type: 'button', class: 'btn ghost', onclick: () => route() }, 'Try again'))),
-    list.length ? section('levels', 'Cases by verdict level', levelBars(st.byKey, st.total, st.watch)) : null,
+    list.length ? section('levels', 'Cases by verdict level', levelBars(st.byKey, st.total, st.watch, st.ties)) : null,
     mcpSection(),
     h('p', { class: 'note' }, AGENT_NOTE));
   $app.replaceChildren(box);
@@ -1173,7 +1218,8 @@ function renderAgent(a, list) {
   const sealRows = seals.map(x => {
     const known = byMint.get(x.mint);
     return h('li', { class: 'seal-row' },
-      h('div', { class: 'sr-top' }, stamp(x.level && L.LEVEL[x.level] ? x.level : 'none', { small: true }),
+      // the sealed level; the tie variant comes from the case on file when it still has that level
+      h('div', { class: 'sr-top' }, known && known.verdict && known.verdict.level === x.level ? caseStamp(known, { small: true }) : stamp(x.level && L.LEVEL[x.level] ? x.level : 'none', { small: true }),
         h('a', { href: `/case/${x.mint}`, 'data-nav': '', class: 'sr-name' }, x.symbol || (known && known.symbol) || x.mint),
         h('span', { class: 'muted small' }, L.utcFull(L.toSec(x.t)) || '')),
       h('p', { class: 'mono hash' }, x.sha256 || ''),
@@ -1188,7 +1234,7 @@ function renderAgent(a, list) {
     const caseCell = x => {
       const k = byMint.get(x.mint);
       const v = x.verdict || (k && k.verdict) || null;
-      return v ? h('a', { href: `/case/${x.mint}`, 'data-nav': '', class: 'case-link' }, stamp(L.verdictKey(v), { small: true })) : '';
+      return v ? h('a', { href: `/case/${x.mint}`, 'data-nav': '', class: 'case-link' }, caseStamp({ verdict: v }, { small: true })) : '';
     };
     const table = cands.length ? sortableTable([
       // a long pool name is cut with an ellipsis (names only; a mint shown instead stays in full)
@@ -1239,8 +1285,9 @@ function renderAgent(a, list) {
     meter('CoinGecko API calls', cr.cgUsed, cr.cgCap)));
 
   // from the case list when it loaded (the stamp rule of the home page), else the server's counts
-  const levelCounts = list.length ? L.caseStats(list).byKey : byLevel;
-  const levelsSec = section('levels', 'Cases by verdict level', levelBars(levelCounts, list.length || (cases.count ?? 0), list.length ? L.caseStats(list).watch : null));
+  const listStats = list.length ? L.caseStats(list) : null;
+  const levelCounts = listStats ? listStats.byKey : byLevel;
+  const levelsSec = section('levels', 'Cases by verdict level', levelBars(levelCounts, list.length || (cases.count ?? 0), listStats ? listStats.watch : null, listStats ? listStats.ties : null));
   const page = h('div', { class: 'agent-page' }, agentIntro(a), walletSec, sealSec, watchSec, mcpSection(), creditSec, levelsSec);
   $app.replaceChildren(page);
   for (const el of page.querySelectorAll('.meter-fill')) el.style.width = `${Math.max(1, Math.round(Number(el.dataset.w) * 100))}%`;

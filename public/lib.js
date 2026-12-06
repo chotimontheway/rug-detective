@@ -114,6 +114,8 @@ export const LEVEL = {
 };
 export const LEVEL_ORDER = ['proven', 'likely', 'signal', 'none', 'inconclusive'];
 export const STAMP_TEXT = { proven: 'PROVEN', likely: 'LIKELY', signal: 'SIGNAL', none: 'NO GROUP', inconclusive: 'INCONCLUSIVE', notcrash: 'NOT A CRASH' };
+// the rule of the tie variant of a proven or likely stamp (stampVariant), the dev's share included
+const TIE_RULE = 'fewer than 3 of them sold in the crash (if the dev is among them, with under 10% of the selling in each fall)';
 // what each stamp commits to, as its tooltip and as the line under the verdict
 export const STAMP_HELP = {
   proven: 'Proven: transactions tie these wallets to each other, and the group includes the dev, had 3 or more wallets that sold in the crash, or held 10% or more of the supply at launch.',
@@ -122,6 +124,22 @@ export const STAMP_HELP = {
   none: 'No group: no proven or likely group tied to the dev or the crash among the wallets traced.',
   inconclusive: 'Inconclusive: too many wallet traces failed to reach a verdict.',
   notcrash: 'Not a crash: the market cap did not fall 80% or more from its peak in this window.',
+  // the tie variant in short, for the home page legend
+  tie: `PROVEN TIE, LIKELY TIE: the wallets are tied, but ${TIE_RULE}, so the stamp says who controls them, not who caused the fall.`,
+};
+// what a tie stamp commits to, in place of its level's line: how the wallets are tied, and why the stamp
+// does not name them as the cause of the crash
+const TIE_LEAD = {
+  proven: 'Proven tie: transactions tie these wallets to each other',
+  likely: 'Likely tie: funding patterns or weaker on-chain ties link these wallets',
+};
+export const TIE_HELP = {
+  proven: `${TIE_LEAD.proven}, but ${TIE_RULE}, so the stamp says who controls them, not who caused the fall.`,
+  likely: `${TIE_LEAD.likely}, but ${TIE_RULE}, so the stamp says who controls them, not who caused the fall.`,
+};
+const TIE_HELP_NO_CRASH = {
+  proven: `${TIE_LEAD.proven}, but the price did not crash in this window, so the stamp says who controls them, not who caused a fall.`,
+  likely: `${TIE_LEAD.likely}, but the price did not crash in this window, so the stamp says who controls them, not who caused a fall.`,
 };
 export const FINDING_BADGE = { proven: 'Proven', likely: 'Likely', signal: 'Signal', fact: 'On chain', info: 'Info', context: 'Context', weak: 'Weak' };
 export const rankOf = item => (LEVEL[item?.verdict?.level] || {}).rank || 0;
@@ -168,22 +186,161 @@ export function crashSellersOf(c) {
   const m = String((c && c.verdict && c.verdict.label) || '').match(/\b(\d[\d,]*) of them sold in the crash/);
   return m ? Number(m[1].replace(/,/g, '')) : 0;
 }
+
+// Verdict labels are clauses joined by "; ". verdictParts splits one into a short headline and detail
+// lines without changing a word: the head is the first clause, plus the next one when it says how many
+// of that group sold in the crash ("none of them sold in the crash"), so a proven group is never shown
+// without whether it sold. Every other clause becomes a detail line with a capital letter and a full
+// stop. A "; " inside parentheses never splits, and a label without one stays whole.
+export function labelClauses(label) {
+  const s = String(label ?? '');
+  const out = [];
+  let depth = 0, at = 0;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '(') depth++;
+    else if (ch === ')') depth = Math.max(0, depth - 1);
+    else if (ch === ';' && depth === 0 && s[i + 1] === ' ') { out.push(s.slice(at, i)); at = i + 2; i++; }
+  }
+  out.push(s.slice(at));
+  return out.map(x => x.trim()).filter(Boolean);
+}
+const SOLD_CLAUSE = /^(?:none|one|both|all|\d[\d,]*) of them sold in the crash\b/;
+// a capital on the first word only when it is all lowercase letters: an address, a number or a word
+// with a capital or a digit in it is left as it is (the engine never starts a clause with a symbol)
+const fullStop = t => (/[.!?]$/.test(t) ? t : `${t}.`);
+const detailLine = s => fullStop(/^[a-z]{1,31}(?![A-Za-z0-9])/.test(s) ? s[0].toUpperCase() + s.slice(1) : s);
+export function verdictParts(label) {
+  const clauses = labelClauses(label);
+  if (clauses.length <= 1) return { head: String(label ?? '').trim(), rest: [] };
+  const n = SOLD_CLAUSE.test(clauses[1]) ? 2 : 1;
+  return { head: clauses.slice(0, n).join('; '), rest: clauses.slice(n).map(detailLine) };
+}
+// The detail lines of the case page. A signal's burst clause says "its 15 sellers", meaning the burst's:
+// it keeps its own words after the lead "In that burst: ", so "its" never reads as a group's.
+const BURST_CLAUSE = /^(?:group \S+ \((?:proven|likely)\) holds |no link found among its )/;
+export function verdictDetails(label) {
+  const clauses = labelClauses(label);
+  const p = verdictParts(label);
+  const raw = clauses.slice(clauses.length - p.rest.length);
+  const burst = /^Crash with a burst of selling$/.test(p.head);
+  return raw.map((s, i) => (burst && BURST_CLAUSE.test(s) ? { lead: 'In that burst: ', text: fullStop(s) } : { lead: null, text: p.rest[i] }));
+}
+// The short lines under a card's headline (the case page shows the whole label):
+// the clause that other groups of tied wallets sold in the crash, so a tie never reads as if no group
+// sold; and under a signal or no-group verdict, what the label says of the groups found. A tie whose
+// headline does not say how many of its wallets sold gets the rule its stamp stands for.
+const CARD_CLAUSE = /^(?:another group of tied wallets had |\d[\d,]* other groups of tied wallets had |(?:neither|none) of the \d[\d,]* groups of tied wallets is tied to the dev|group \S+ \(\d[\d,]* tied wallets\) is not tied to the dev|no coordinated group found\b)/i;
+export function cardNotes(item) {
+  const v = (item && item.verdict) || {};
+  const label = String(v.label || '');
+  const clauses = labelClauses(label);
+  const p = verdictParts(label);
+  const out = clauses.slice(clauses.length - p.rest.length).filter(s => CARD_CLAUSE.test(s)).map(detailLine);
+  if (stampVariant(item) === 'tie' && v.crashed !== false && !/ sold in the crash\b/.test(p.head)) out.unshift('Fewer than 3 of them sold in the crash.');
+  return out;
+}
+
+// The tie variant of a proven or likely stamp. The level says how strongly the wallets are tied; when
+// the group the verdict is about did not cause the crash by the engine's own rules, the stamp reads
+// PROVEN TIE or LIKELY TIE in a neutral colour, so a tie is never read as a rug. Not a tie: a
+// coordinated rug, a group with 3 or more crash sellers (analyze.mjs CRASH_SELLERS_MIN), and a group
+// with the dev whose crash sellers made 10% or more of the selling in a fall (CRASH_SHARE_MIN, the rule
+// that makes a proven dev group a coordinated rug). A case that did not crash has no fall to cause.
+// A full case file reads the group's counts; a case list item (verdict only) reads its label, which the
+// engine words by the same counts: "none of them", "one of them", "2 of them", "all of them" in the
+// headline, ", under 10% of the selling" when the dev's group sold less, or the group's supply share at
+// launch, which it writes only for a group without the dev and with fewer than 3 crash sellers.
+const TIE_CRASH_SELLERS = 3;
+const TIE_SHARE_PCT = 10;
+const DEV_GROUP = /\bthe dev and (\d[\d,]*) other wallets?\b/i;
+export function labelGroupCrashSellers(label) {
+  const head = verdictParts(label).head;
+  const m = head.match(/\b(none|one|both|all|\d[\d,]*) of (?:them|which) sold in the crash/);
+  if (!m) return null;
+  if (m[1] === 'none') return 0;
+  if (m[1] === 'one') return 1;
+  if (m[1] === 'both') return 2;
+  if (m[1] !== 'all') return Number(m[1].replace(/,/g, ''));
+  const dev = head.match(DEV_GROUP);
+  if (dev) return Number(dev[1].replace(/,/g, '')) + 1;
+  const n = head.match(/\b(?:controlled|behind) (\d[\d,]*) wallets\b/);
+  return n ? Number(n[1].replace(/,/g, '')) : null;
+}
+export function stampVariant(c) {
+  const v = c && c.verdict;
+  const key = verdictKey(v);
+  if (key !== 'proven' && key !== 'likely') return null;
+  const label = String((v && v.label) || '');
+  if (/^coordinated rug\b/i.test(label)) return null;
+  const head = verdictParts(label).head;
+  const g = operatorGroup(c);
+  // a case file that crashed: the group's own counts (without a crash the label words it, as on a list)
+  if (v.crashed !== false && g && fin(g.crashSellers)) {
+    const k = g.crashSellers;
+    const share = fin(g.crashSharePct) ? g.crashSharePct : 100;
+    if (k >= TIE_CRASH_SELLERS || (k >= 1 && g.devIn && share >= TIE_SHARE_PCT)) return null;
+    return 'tie';
+  }
+  const k = labelGroupCrashSellers(label);
+  if (k != null) {
+    if (k >= TIE_CRASH_SELLERS || (k >= 1 && DEV_GROUP.test(head) && !/, under 10% of the selling\b/.test(head))) return null;
+    return 'tie';
+  }
+  // no count in the label: a supply share label, a case that did not crash, or the v1 label the engine
+  // wrote for a proven group without the dev and with fewer than 3 dumpers
+  if (/ held [\d.]+% of the supply at launch\b/.test(head) || v.crashed === false || label === 'One operator controlled many wallets') return 'tie';
+  return null;
+}
+// What a case's stamp shows: the stamp key (by level, as the filters count), the variant, its text and
+// its tooltip (the level's definition, or the tie's definition in its place).
+export function stampInfo(c) {
+  const v = c && c.verdict;
+  const key = verdictKey(v);
+  const variant = stampVariant(c);
+  if (variant === 'tie') return { key, variant, text: `${STAMP_TEXT[key]} TIE`, help: (v.crashed === false ? TIE_HELP_NO_CRASH : TIE_HELP)[key] };
+  return { key, variant: null, text: STAMP_TEXT[key], help: STAMP_HELP[key] };
+}
+// The line under a tie's headline on the case page, in place of the level's line (and of crashNote): the
+// tie's rule as it applies to this group ("with under 10% of the selling" only for the dev's group when
+// some of it sold), or, when the label does not say how many of the group sold, the group's own count.
+export function tieNote(c) {
+  const s = stampInfo(c);
+  if (s.variant !== 'tie') return null;
+  const v = c.verdict || {};
+  if (v.crashed === false) return s.help;
+  const label = String(v.label || '');
+  const lead = TIE_LEAD[s.key];
+  const g = operatorGroup(c);
+  if (!/ sold in the crash\b/.test(label) && g && fin(g.crashSellers) && Array.isArray(g.members)) {
+    const k = g.crashSellers, n = g.members.length;
+    const sold = k === 0 ? 'none' : `only ${k === 1 ? 'one' : fmtNum(k)}`;
+    return `${lead}, but ${sold} of these ${fmtNum(n)} wallets sold in the crash, so the stamp says who controls them${k ? ' more than' : ', not'} who caused the fall.`;
+  }
+  const k = g && fin(g.crashSellers) ? g.crashSellers : labelGroupCrashSellers(label);
+  const dev = g ? !!g.devIn : DEV_GROUP.test(verdictParts(label).head);
+  return `${lead}, but fewer than 3 of them sold in the crash${dev && k >= 1 ? ', with under 10% of the selling in each fall' : ''}, so the stamp says who controls them, not who caused the fall.`;
+}
 // byLevel counts verdict.level as stored (the server's /api/agent counts the same way); byKey counts
 // the stamp each card wears (verdictKey), so a strip built from it agrees with the case filter chips.
 export const STAMP_ORDER = [...LEVEL_ORDER, 'notcrash'];
 export function caseStats(list) {
   const byLevel = Object.fromEntries(LEVEL_ORDER.map(k => [k, 0]));
   const byKey = Object.fromEntries(STAMP_ORDER.map(k => [k, 0]));
+  // how many of each stamp wear the tie variant (PROVEN TIE, LIKELY TIE), so a count never reads as rugs
+  const ties = { proven: 0, likely: 0 };
   let watch = 0, notCrash = 0;
   for (const c of Array.isArray(list) ? list : []) {
     if (!c) continue;
     const lv = c.verdict && c.verdict.level;
     if (lv in byLevel) byLevel[lv]++;
-    byKey[verdictKey(c.verdict)]++;
+    const key = verdictKey(c.verdict);
+    byKey[key]++;
+    if (key in ties && stampVariant(c) === 'tie') ties[key]++;
     if (c.source === 'watch') watch++;
     if (c.verdict && c.verdict.crashed === false) notCrash++;
   }
-  return { total: Array.isArray(list) ? list.length : 0, byLevel, byKey, watch, notCrash };
+  return { total: Array.isArray(list) ? list.length : 0, byLevel, byKey, ties, watch, notCrash };
 }
 
 // Wallet roles, in the order the wallet table filters list them. Each role a case file can hold has a

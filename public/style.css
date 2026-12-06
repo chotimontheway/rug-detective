@@ -26,6 +26,9 @@
   --signal-mark: #9887ef;
   --signal-text: #b2a6f5;
   --neutral-mark: #8c8c8c;
+  /* the tie variant of a proven or likely stamp: a cool slate, not an alarm colour (text 10.8:1 on the card, 9.8:1 on surface-2) */
+  --tie-text: #c2ccd6;
+  --tie-mark: #7f8c99;
   --good: #0aac23;
   --good-text: #53c556;
   --link: #6aabf1;
@@ -154,6 +157,9 @@ a.btn.ghost { color: var(--ink); }
 .st-none { --st: var(--ink); --st-mark: var(--ink-2); }
 .st-inconclusive { --st: var(--ink-2); --st-mark: var(--ink-3); }
 .st-notcrash { --st: var(--focus); --st-mark: #4f86c6; }
+/* PROVEN TIE, LIKELY TIE: the group is not named as the cause of the crash, so the stamp is a neutral slate
+   with the same rule as every stamp (double when big, solid when small) */
+.stamp.st-tie { --st: var(--tie-text); --st-mark: var(--tie-mark); background: rgba(194, 204, 214, 0.05); }
 .badge { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 9px 2px 8px; font-size: 12px; font-weight: 650; white-space: nowrap; border: 1px solid var(--border-2); color: var(--ink-2); background: var(--surface-2); }
 .badge::before { content: ""; width: 8px; height: 8px; flex: none; background: var(--neutral-mark); border-radius: 50%; }
 .badge.lv-proven { color: var(--proven-text); border-color: rgba(220, 60, 61, 0.55); }
@@ -196,7 +202,10 @@ a.btn.ghost { color: var(--ink); }
 .hc-id { min-width: 0; flex: 1; }
 .hc-id h2 { font-size: 21px; overflow-wrap: anywhere; }
 .hc-id h2 a { color: var(--ink); }
-.hc-label { margin: 4px 0 0; font-size: 14px; color: var(--ink-2); line-height: 1.35; }
+.hc-label { margin: 4px 0 0; font-size: 14px; color: var(--ink-2); line-height: 1.35; text-wrap: balance; }
+/* the short lines under a card's headline: other groups that sold in the crash, the groups of a signal or
+   no-group verdict, or a tie's rule */
+.card-note { margin: 2px 0 0; font-size: 13px; line-height: 1.4; color: var(--ink-2); text-wrap: pretty; }
 .hc-chart { margin: 14px 0 0; }
 .spark-wrap { width: 100%; min-width: 0; }
 svg .spark-area { fill: var(--s1); opacity: 0.1; }
@@ -231,10 +240,12 @@ svg .spark-area { fill: var(--s1); opacity: 0.1; }
 .stat { background: var(--surface); padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .stat-n { font-size: 26px; font-weight: 780; letter-spacing: -0.01em; line-height: 1.15; }
 .stat-k { color: var(--ink-2); font-size: 12.5px; display: flex; gap: 7px; align-items: center; }
-.verdict-label { font-size: 19px; font-weight: 700; margin: 0; line-height: 1.3; }
+.stat-sub { color: var(--tie-text); font-size: 12px; padding-left: 16px; }
+.verdict-label { font-size: 19px; font-weight: 700; margin: 0; line-height: 1.3; text-wrap: balance; }
 .cases-sec { margin-top: 36px; }
 .sec-head.row { display: flex; align-items: center; justify-content: space-between; gap: 10px 18px; flex-wrap: wrap; margin-bottom: 14px; }
 .filters { display: flex; gap: 6px; flex-wrap: wrap; }
+.stamp-legend { margin: -4px 0 14px; font-size: 13px; color: var(--ink-2); max-width: 900px; }
 .filters button { display: inline-flex; align-items: center; gap: 7px; background: var(--surface); border: 1px solid var(--axis); color: var(--ink-2); border-radius: 999px; padding: 4px 12px; font-size: 13px; }
 .filters button[aria-pressed="true"] { color: var(--ink); border-color: var(--focus); background: rgba(51, 140, 237, 0.14); }
 .case-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
@@ -244,7 +255,8 @@ svg .spark-area { fill: var(--s1); opacity: 0.1; }
 .cc-name { min-width: 0; flex: 1; display: flex; flex-direction: column; }
 .cc-name .name { font-weight: 700; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cc-name .sym { font-family: var(--mono); font-size: 12px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cc-label { font-size: 14px; margin: 6px 0 0; }
+.cc-label { font-size: 14px; margin: 6px 0 0; text-wrap: balance; }
+.case-card .card-note { margin-top: -2px; }
 .cc-fall { color: var(--ink-2); font-size: 13.5px; margin: 0; }
 .cc-foot { font-size: 12.5px; color: var(--ink-2); margin: auto 0 0; padding-top: 6px; }
 .how { margin-top: 40px; }
@@ -280,12 +292,19 @@ svg .spark-area { fill: var(--s1); opacity: 0.1; }
 .mint-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; }
 .mint-row .mint { font-size: 13px; color: var(--ink); }
 .mint-links { display: inline-flex; gap: 12px; font-size: 13.5px; }
-.verdict { display: flex; align-items: center; gap: 24px; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--border); }
+.verdict { display: flex; align-items: flex-start; gap: 24px; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--border); }
+/* a fixed column for the stamp, level with the headline, so the headline starts at the same x on every case */
+.verdict-mark { flex: none; min-width: 196px; display: flex; justify-content: center; padding-top: 4px; }
 .verdict-text { min-width: 0; }
 .verdict-text .verdict-label { font-size: 21px; }
+/* the clauses after the headline, one per line, in normal weight */
+.verdict-detail { font-size: 15.5px; line-height: 1.45; margin: 6px 0 0; color: var(--ink); }
+.verdict-label + .verdict-detail { margin-top: 8px; }
 .verdict-note { color: var(--ink-2); font-size: 14px; margin: 6px 0 0; }
 .verdict-note.crash-note { color: var(--ink); }
 .verdict-note.stamp-def { font-size: 13px; }
+.verdict-note.tie-def { color: var(--ink); }
+.vd-lead { color: var(--ink-2); }
 .case-meta { list-style: none; padding: 0; margin: 16px 0 0; display: flex; flex-wrap: wrap; gap: 6px 22px; color: var(--ink-2); font-size: 13.5px; }
 .case-meta li { position: relative; }
 .memo { font-size: 16px; line-height: 1.72; padding: 22px 26px; }
@@ -585,7 +604,8 @@ ul.plain li::before { content: ""; position: absolute; left: 0; top: 0.62em; wid
 .level-bars li { display: grid; grid-template-columns: 150px minmax(0, 1fr) 54px; gap: 12px; align-items: center; }
 .lb-name { display: inline-flex; gap: 8px; align-items: center; font-size: 14px; }
 .lb-track { display: block; height: 14px; background: var(--surface-2); border-radius: 0 4px 4px 0; overflow: hidden; }
-.lb-fill { display: block; height: 100%; width: 0; border-radius: 0 4px 4px 0; background: var(--neutral-mark); }
+.lb-fill { display: flex; justify-content: flex-end; height: 100%; width: 0; border-radius: 0 4px 4px 0; overflow: hidden; background: var(--neutral-mark); }
+.lb-tie { display: block; height: 100%; width: 0; background: var(--tie-mark); }
 .lf-proven { background: var(--proven-mark); }
 .lf-likely { background: var(--likely-mark); }
 .lf-signal { background: var(--signal-mark); }
@@ -656,6 +676,7 @@ ul.plain li::before { content: ""; position: absolute; left: 0; top: 0.62em; wid
   .agent-strip { padding: 12px 14px; }
   .ap-row { flex-direction: column; gap: 0; }
   .verdict { gap: 16px; flex-wrap: wrap; }
+  .verdict-mark { min-width: 0; justify-content: flex-start; padding-top: 0; }
   /* phone tables: the sticky wallet column wraps the full address on two lines, leaving room to read the data */
   .sticky-first tbody th:has(> .addr) { white-space: normal; font-family: var(--mono); font-size: 11.5px; width: calc(22ch + 24px); min-width: calc(22ch + 24px); max-width: calc(22ch + 24px); }
   .sticky-first tbody th > .addr { font-size: inherit; overflow-wrap: anywhere; word-break: break-all; }
@@ -667,6 +688,9 @@ ul.plain li::before { content: ""; position: absolute; left: 0; top: 0.62em; wid
   .token-id h1 { font-size: 24px; }
   .stamp { font-size: 16px; padding: 8px 11px 7px; }
   .verdict-text .verdict-label { font-size: 18px; }
+  /* on a phone a balanced headline is too narrow: only keep a last word from standing alone */
+  .verdict-label, .cc-label, .hc-label { text-wrap: pretty; }
+  .verdict-detail { font-size: 14.5px; }
   .memo { padding: 18px 16px; font-size: 15.5px; }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .tile { padding: 12px 13px; }

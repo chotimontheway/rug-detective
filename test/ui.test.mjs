@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as L from '../public/lib.js';
 import { sealedText, sha256Hex, sealMemo, parseSealMemo } from '../public/canonical.js';
+import { verdictFor, CRASH_SELLERS_MIN, CRASH_SHARE_MIN } from '../src/engine/analyze.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const casesDir = process.env.CASES_DIR || path.join(root, 'data', 'cases');
@@ -543,7 +544,7 @@ test('a verdict whose group did not sell in the crash says so under the stamp', 
   assert.equal(L.crashNote({ ...c, verdict: { ...c.verdict, label: 'The dev and 4 other wallets are one operator; none of them sold in the crash' } }), null, 'a label that already says it needs no note');
   assert.equal(L.crashNote({ ...c, verdict: { level: 'signal', label: 'x' } }), null);
   // every stamp says what it commits to
-  for (const k of Object.keys(L.STAMP_TEXT)) assert.ok(L.STAMP_HELP[k] && !/[–—]/.test(L.STAMP_HELP[k]), `stamp ${k} has no definition`);
+  for (const k of Object.keys(L.STAMP_TEXT)) assert.ok(L.STAMP_HELP[k] && !/[\u2013\u2014]/.test(L.STAMP_HELP[k]), `stamp ${k} has no definition`);
   assert.match(L.STAMP_HELP.proven, /includes the dev, had 3 or more wallets that sold in the crash, or held 10% or more of the supply at launch/);
 });
 
@@ -712,4 +713,230 @@ test('linked traders are listed with the traced wallets but not counted as trace
     const t = k.dataQuality && k.dataQuality.traceFailures && k.dataQuality.traceFailures.traced;
     if (Number.isFinite(t) && Object.values(k.wallets || {}).some(w => (w.roles || []).includes('linked'))) assert.equal(L.tracedCount(k), t, `${k.token.symbol}: traced count`);
   }
+});
+
+// The 20 sealed cases in data/cases, by mint (their symbols in the comments of the lists below).
+const SEALED = {
+  '2ep7xnDcxQ59zoFtdYKZ8GBjnjo8SxqubYetYSn7pump': 'Swan', '3Tyi3RTWCcTReJFiSoeiSJyuZ4YrScET6A5wXmoJpump': 'KNDL',
+  '3v1zS9g7Uzt32tTmt6rPcH2abumx6U1S3RdhRGcUpump': 'QC', '4D4HLfSVC7HYcCCUHAGtG6QMuqnJyww2BjZP6xRGpump': 'Schrodinger',
+  'AY4YmeRncieZCeBnUXxDm4CgL5hp5vKtZ6RzDZNAmanX': 'MURTIN', 'B9EfojfM1JWTEu5UwcPPYrSzn6Uu6JmowShyr3sFpump': 'FAIL',
+  'BokbeXrEGkcCvr7nZm1Ve2hmH9rMdCt7x5JpkFoTpump': 'P=3N15', 'CM65K38bqGePYkNQBjGRRDYMhyxgh9xTQg2HPQTFpump': 'Pois',
+  'DCVewg5k2np9mcgHqk9uCpQtH4D35nhgjYBzoaCnpump': 'Jesus', 'DpcJdsauLci4kakFX5E5C7bisptCoMVmpch3weJFpump': 'PLATO',
+  'DQYyeTngpqipsEme4WEx2TxVWtqoZLmumm4K2XHmpump': 'QROK', 'FyGDTJSS1U6F3kgiAxZZAppF1XyzoByg4gTPMcADpump': 'pup',
+  'G5qsRcW6wXui5gj1SRYZ7JsTTzfb4pjCEVuFbsnDpump': 'TWIN', 'GBQFgn3aJSmsG78wd1JYhhe5Nu2AdLiJqXQYeZeipump': 'Blep',
+  'Ggec5nKaN6mohmd2XbMai5kijZwp9TG18zTLEkU1nGry': 'Hanukkah', 'GzheoRy2WDYmQpGeUmzAueawfJ6JxYuShh6yCaEopump': 'MOOSUZY',
+  'Hqvn717SjNvrn76t4zWrVDJj28rmt2GkaVpY9gXTpump': '2FA', 'HtAJygwwbzgND8MQLAmYo9Z1pJEqvV9fLXotnSW2RPEK': 'SURVIVE',
+  'mz8Z8mcL9CbpiVNMW5q2uuMb4woZpq7jEiRX3qepump': 'OpenFile', 'SAFEPEaHa339vjPuLPjtZuAv8romUqgJsDJAC5rZWpf': 'QTERM',
+};
+const sealedCases = () => savedCases().filter(c => SEALED[c.mint]);
+const SOLD = /^(none|one|both|all|\d[\d,]*) of them sold in the crash\b/;
+const balanced = s => { let d = 0; for (const ch of s) { if (ch === '(') d++; else if (ch === ')' && (d -= 1) < 0) return false; } return d === 0; };
+
+test('verdict headline: the parts rejoin to the label word for word, never cut inside parentheses, a sold clause stays with its group', () => {
+  const cases = sealedCases();
+  assert.ok(cases.length > 0, 'no sealed case found in the cases folder');
+  const long = [];
+  for (const c of cases) {
+    const label = c.verdict.label, name = SEALED[c.mint];
+    const p = L.verdictParts(label);
+    // the same words in the same order: only the "; " joins, a capital after them and a final full stop differ
+    const back = [p.head, ...p.rest.map(r => r.replace(/\.$/, ''))].join('; ');
+    assert.equal(back.length, label.length, `${name}: the parts do not rejoin to the label`);
+    for (let i = 0; i < back.length; i++) {
+      if (back[i] === label[i]) continue;
+      assert.ok(back.slice(i - 2, i) === '; ' && back[i] === label[i].toUpperCase(), `${name}: the parts change "${label.slice(i, i + 20)}"`);
+    }
+    for (const r of p.rest) assert.match(r, /^[A-Z0-9].*\.$/, `${name}: detail line "${r}" needs a capital and a full stop`);
+    for (const part of [p.head, ...p.rest]) assert.ok(balanced(part), `${name}: "${part}" is cut inside parentheses`);
+    // a group that is named in the headline always carries whether it sold in the crash
+    const clauses = L.labelClauses(label);
+    if (clauses.length > 1 && SOLD.test(clauses[1])) assert.ok(p.head.endsWith(clauses[1]), `${name}: the sold clause left its group`);
+    if (!label.includes('; ')) assert.deepEqual(p, { head: label, rest: [] }, `${name}: a label with no "; " stays whole`);
+    // a head stays short unless it is the first clause alone or with its sold clause (nothing left to move)
+    const hc = L.labelClauses(p.head);
+    assert.ok(p.head.length <= 110 || hc.length === 1 || (hc.length === 2 && SOLD.test(hc[1])), `${name}: head of ${p.head.length} characters`);
+    if (p.head.length > 110) long.push(name);
+  }
+  if (cases.length === Object.keys(SEALED).length) assert.deepEqual(long, ['2FA'], 'only 2FA has a head over 110 characters (its sold clause carries a share)');
+  const kndl = L.verdictParts(cases.find(c => SEALED[c.mint] === 'KNDL')?.verdict.label);
+  if (kndl.head) {
+    assert.equal(kndl.head, 'Crash with a burst of selling');
+    assert.equal(kndl.rest.length, 2);
+    assert.match(kndl.rest[0], /^Group G1 \(likely\) holds 2 of its 15 sellers, .*\(funding found for 2 of the 15\)\.$/);
+  }
+  // made up labels: a "; " in parentheses never splits, a sold clause joins its head, no label at all is empty
+  assert.deepEqual(L.verdictParts('Crash with a burst of selling; group G1 (likely; 2 wallets) holds 2 sellers; none of the 3 groups is tied to the dev'),
+    { head: 'Crash with a burst of selling', rest: ['Group G1 (likely; 2 wallets) holds 2 sellers.', 'None of the 3 groups is tied to the dev.'] });
+  assert.deepEqual(L.verdictParts('The dev and 4 other wallets are one operator; all of them sold in the crash; another group of tied wallets had 5 crash sellers'),
+    { head: 'The dev and 4 other wallets are one operator; all of them sold in the crash', rest: ['Another group of tied wallets had 5 crash sellers.'] });
+  assert.deepEqual(L.verdictParts(null), { head: '', rest: [] });
+  assert.deepEqual(L.verdictParts('Coordinated rug: the dev and 228 other wallets are one operator, and 80 of them sold in the crash').rest, []);
+});
+
+test('tie stamp: a proven or likely group not named as the cause of the crash wears PROVEN TIE or LIKELY TIE, from the case file and from the list', () => {
+  const cases = sealedCases();
+  const tie = cases.filter(c => L.stampVariant(c) === 'tie').map(c => SEALED[c.mint]).sort();
+  if (cases.length === Object.keys(SEALED).length) {
+    // QC is no tie: 2 of its dev's group sold in the crash with 32% of the selling in one fall
+    assert.deepEqual(tie, ['2FA', 'Blep', 'FAIL', 'Jesus', 'MURTIN', 'OpenFile', 'P=3N15', 'PLATO', 'SURVIVE', 'Schrodinger'].sort());
+  }
+  for (const c of cases) {
+    const name = SEALED[c.mint];
+    // a case list item carries the verdict only: its label gives the same variant as the group in the case file
+    assert.equal(L.stampVariant({ verdict: c.verdict }), L.stampVariant(c), `${name}: the list and the case file disagree`);
+    const g = L.operatorGroup(c);
+    if (L.stampVariant(c) === 'tie') {
+      assert.ok(g && g.crashSellers < 3 && !/^Coordinated rug/.test(c.verdict.label), `${name}: tie without a quiet group`);
+      assert.ok(!(g.devIn && g.crashSellers >= 1 && g.crashSharePct >= 10), `${name}: a tie whose dev group made 10% or more of a fall's selling`);
+    }
+    // the level stays the level: filters and counts are unchanged, only the stamp text, colour and help differ
+    const s = L.stampInfo(c);
+    assert.equal(s.key, L.verdictKey(c.verdict));
+    assert.equal(s.text, s.variant ? `${L.STAMP_TEXT[s.key]} TIE` : L.STAMP_TEXT[s.key]);
+    assert.equal(s.help, s.variant ? L.TIE_HELP[s.key] : L.STAMP_HELP[s.key]);
+    // the tie's line on the case page: in place of crashNote, and for every tie
+    const tn = L.tieNote(c);
+    assert.equal(!!tn, s.variant === 'tie', `${name}: tie line`);
+    if (tn) assert.match(tn, /^(Proven|Likely) tie: .* sold in the crash.*, so the stamp says who controls them( more than|, not) who caused the fall\.$/);
+  }
+  const by = n => cases.find(c => SEALED[c.mint] === n);
+  if (by('QC')) assert.equal(L.stampInfo(by('QC')).text, 'LIKELY');
+  if (by('2FA')) assert.match(L.tieNote(by('2FA')), /but fewer than 3 of them sold in the crash, with under 10% of the selling in each fall, so/);
+  if (by('FAIL')) assert.equal(L.tieNote(by('FAIL')), 'Proven tie: transactions tie these wallets to each other, but fewer than 3 of them sold in the crash, so the stamp says who controls them, not who caused the fall.');
+  if (by('Schrodinger')) assert.equal(L.tieNote(by('Schrodinger')), 'Proven tie: transactions tie these wallets to each other, but only one of these 5 wallets sold in the crash, so the stamp says who controls them more than who caused the fall.');
+  // the label rules on their own
+  const v = (level, label, crashed = true) => ({ verdict: { level, label, crashed } });
+  assert.equal(L.stampVariant(v('proven', 'Coordinated rug: the dev and 5 other wallets are one operator, and one of them sold in the crash')), null);
+  assert.equal(L.stampVariant(v('proven', 'coordinated rug: the dev and 5 other wallets are one operator, and one of them sold in the crash')), null);
+  assert.equal(L.stampVariant(v('proven', 'The dev and 1 other wallet are one operator; both of them sold in the crash, under 10% of the selling in each of its falls')), 'tie');
+  assert.equal(L.stampVariant(v('likely', 'Likely one operator: the dev and 14 other wallets; 2 of them sold in the crash')), null, 'the dev group made 10% or more of a fall');
+  assert.equal(L.stampVariant(v('likely', 'Likely one operator: the dev and 14 other wallets; 2 of them sold in the crash, under 10% of the selling in each of its falls')), 'tie');
+  assert.equal(L.stampVariant(v('proven', 'The dev and 2 other wallets are one operator; all of them sold in the crash')), null);
+  assert.equal(L.stampVariant(v('likely', 'Likely one operator behind 6 wallets, 4 of which sold in the crash')), null);
+  assert.equal(L.stampVariant(v('likely', 'Likely one operator behind 6 wallets that held 12.5% of the supply at launch')), 'tie');
+  assert.equal(L.stampVariant(v('proven', 'The dev and 2 other wallets are one operator', false)), 'tie');
+  assert.equal(L.stampVariant(v('proven', 'One operator controlled many wallets')), 'tie', 'the v1 label for a group without the dev and with fewer than 3 dumpers');
+  assert.equal(L.stampVariant(v('proven', 'Coordinated rug: the dev and the dumpers are one operator')), null);
+  assert.equal(L.stampVariant(v('signal', 'Crash with a burst of selling; none of them sold in the crash')), null);
+  assert.equal(L.stampVariant(v('none', 'No coordinated group found in the wallets checked', false)), null);
+  assert.equal(L.stampVariant(v('proven', 'A label this page cannot read')), null);
+  // "The dev" at the start of the label counts the dev too
+  assert.equal(L.labelGroupCrashSellers('The dev and 2 other wallets are one operator; all of them sold in the crash, under 10% of the selling in each of its falls'), 3);
+  assert.equal(L.labelGroupCrashSellers('Likely one operator: the dev and 1 other wallet; both of them sold in the crash'), 2);
+  assert.equal(L.labelGroupCrashSellers('Likely one operator behind 6 wallets, all of which sold in the crash'), 6);
+  // the group in the case file wins over the label
+  const g = { id: 'G1', level: 'proven', members: ['a', 'b', 'c', 'd'], crashSellers: 3 };
+  assert.equal(L.stampVariant({ ...v('proven', 'One operator controlled 4 wallets that held 11% of the supply at launch'), groups: [g] }), null);
+  assert.equal(L.stampVariant({ ...v('proven', 'One operator controlled 4 wallets that held 11% of the supply at launch'), groups: [{ ...g, crashSellers: 2 }] }), 'tie');
+  assert.equal(L.stampVariant({ ...v('likely', 'Likely one operator: the dev and 3 other wallets; 2 of them sold in the crash'), groups: [{ ...g, level: 'likely', devIn: true, crashSellers: 2, crashSharePct: 40 }] }), null);
+  assert.equal(L.stampVariant({ ...v('likely', 'x'), groups: [{ ...g, level: 'likely', devIn: true, crashSellers: 2, crashSharePct: 4 }] }), 'tie');
+  assert.equal(L.stampVariant({ ...v('likely', 'x'), groups: [{ ...g, level: 'likely', devIn: true, crashSellers: 1 }] }), null, 'no share on file counts as 100%, as in the engine');
+  // the help says what a tie commits to, in place of the level's line
+  assert.match(L.STAMP_HELP.tie, /^PROVEN TIE, LIKELY TIE: the wallets are tied, but fewer than 3 of them sold in the crash \(if the dev is among them, with under 10% of the selling in each fall\)/);
+  assert.match(L.stampInfo(v('proven', 'The dev and 2 other wallets are one operator', false)).help, /^Proven tie: .*the price did not crash in this window/);
+});
+
+test('tie stamp: the case file and the list agree on every verdict the engine can write', () => {
+  assert.equal(CRASH_SELLERS_MIN, 3);
+  assert.equal(CRASH_SHARE_MIN, 10);
+  const ids = n => Array.from({ length: n }, (_, i) => `w${i}`);
+  let n = 0, ties = 0;
+  for (const level of ['proven', 'likely']) for (const devIn of [true, false]) for (const size of [2, 3, 6]) {
+    for (const crash of [...new Set([0, 1, 2, 3, size])].filter(k => k <= size)) for (const share of [null, 0.5, 9.9, 10, 40]) {
+      for (const crashed of [true, false]) for (const launchPct of [0, 14.8]) for (const other of [0, 4]) {
+        const main = { id: 'G1', level, devIn, members: ids(size), crashSellers: crash, crashSharePct: share, material: true, trading: { peakEarlyPct: launchPct } };
+        const groups = [main, ...(other ? [{ id: 'G2', level: 'proven', members: ids(5), crashSellers: other }] : [])];
+        const c = { groups, market: { drawdownPct: crashed ? 95 : 50, bursts: [], peak: { t: 0 } }, dataQuality: {} };
+        const verdict = verdictFor(c);
+        assert.ok(verdict.level === level, 'a material group sets the level');
+        const file = L.stampVariant({ verdict, groups }), item = L.stampVariant({ verdict });
+        assert.equal(item, file, `list and case file disagree on "${verdict.label}" (crashed ${crashed}, share ${share})`);
+        // the rule: no coordinated rug, fewer than 3 crash sellers, and a dev group that sold made under 10%
+        const rug = /^Coordinated rug/.test(verdict.label);
+        const quiet = crash < 3 && !(devIn && crash >= 1 && (share ?? 100) >= 10);
+        if (crashed) assert.equal(file === 'tie', !rug && quiet, `"${verdict.label}" (share ${share})`);
+        else assert.equal(file === 'tie', !rug && !/\b(\d+|all|both) of (them|which) sold in the crash/.test(verdict.label));
+        n++; if (file === 'tie') ties++;
+      }
+    }
+  }
+  assert.ok(n > 1000 && ties > 100 && ties < n, `${ties} ties of ${n}`);
+});
+
+test('verdict details and card notes: a burst clause keeps its own words after "In that burst", cards keep what other groups did', () => {
+  const kndl = 'Crash with a burst of selling; group G1 (likely) holds 2 of its 15 sellers, with 27.99 of its 35.67 SOL, too few to explain the crash (funding found for 2 of the 15); none of the 5 groups of tied wallets is tied to the dev, and each had fewer than 3 crash sellers';
+  assert.deepEqual(L.verdictDetails(kndl), [
+    { lead: 'In that burst: ', text: 'group G1 (likely) holds 2 of its 15 sellers, with 27.99 of its 35.67 SOL, too few to explain the crash (funding found for 2 of the 15).' },
+    { lead: null, text: 'None of the 5 groups of tied wallets is tied to the dev, and each had fewer than 3 crash sellers.' }]);
+  assert.deepEqual(L.verdictDetails('Crash with a burst of selling; no link found among its 15 sellers (funding found for none of the 15)').map(d => d.lead + d.text),
+    ['In that burst: no link found among its 15 sellers (funding found for none of the 15).']);
+  // outside a signal no lead; the lines are verdictParts' own
+  const jesus = 'The dev and 2 other wallets are one operator; none of them sold in the crash; 3 other groups of tied wallets had 3 or more crash sellers each';
+  assert.deepEqual(L.verdictDetails(jesus), [{ lead: null, text: '3 other groups of tied wallets had 3 or more crash sellers each.' }]);
+  assert.deepEqual(L.verdictDetails('No coordinated group found in the wallets checked'), []);
+  const item = (level, label, crashed = true) => ({ verdict: { level, label, crashed } });
+  // cards: the other groups' clause stays on a tie card, a signal or no-group card says what the groups did
+  assert.deepEqual(L.cardNotes(item('proven', jesus)), ['3 other groups of tied wallets had 3 or more crash sellers each.']);
+  assert.deepEqual(L.cardNotes(item('likely', 'Likely one operator: the dev and 5 other wallets; none of them sold in the crash; another group of tied wallets had 4 crash sellers')), ['Another group of tied wallets had 4 crash sellers.']);
+  assert.deepEqual(L.cardNotes(item('signal', kndl)), ['None of the 5 groups of tied wallets is tied to the dev, and each had fewer than 3 crash sellers.']);
+  assert.deepEqual(L.cardNotes(item('none', 'Crash without a burst of selling; none of the 3 groups of tied wallets is tied to the dev or the crash')), ['None of the 3 groups of tied wallets is tied to the dev or the crash.']);
+  assert.deepEqual(L.cardNotes(item('none', 'Crash without a burst of selling; group G2 (4 tied wallets) is not tied to the dev or the crash')), ['Group G2 (4 tied wallets) is not tied to the dev or the crash.']);
+  assert.deepEqual(L.cardNotes(item('none', 'Crash without a burst of selling; no coordinated group found in the wallets checked')), ['No coordinated group found in the wallets checked.']);
+  assert.deepEqual(L.cardNotes(item('signal', 'Crash with a burst of selling; group G1 (likely) holds 2 of its 15 sellers, with 1 of its 9 SOL, too few to explain the crash (funding found for 2 of the 15); it is not tied to the dev')), []);
+  // a tie whose headline does not say how many sold gets its rule; one that says it gets nothing more
+  assert.deepEqual(L.cardNotes(item('proven', 'One operator controlled 5 wallets that held 14.8% of the supply at launch')), ['Fewer than 3 of them sold in the crash.']);
+  assert.deepEqual(L.cardNotes(item('proven', 'The dev and 2 other wallets are one operator; none of them sold in the crash')), []);
+  assert.deepEqual(L.cardNotes(item('proven', 'The dev and 2 other wallets are one operator', false)), []);
+  assert.deepEqual(L.cardNotes(item('proven', 'Coordinated rug: the dev and 228 other wallets are one operator, and 80 of them sold in the crash')), []);
+  assert.deepEqual(L.cardNotes(null), []);
+  // every sealed case: card notes are the label's own clauses or the tie rule
+  for (const c of sealedCases()) {
+    const raw = L.labelClauses(c.verdict.label).map(x => x.toLowerCase());
+    for (const note of L.cardNotes({ verdict: c.verdict })) assert.ok(note === 'Fewer than 3 of them sold in the crash.' || raw.includes(note.replace(/\.$/, '').toLowerCase()), `${SEALED[c.mint]}: card note "${note}"`);
+  }
+});
+
+test('stats split the ties out of the proven and likely counts', () => {
+  const v = (level, label, crashed = true) => ({ verdict: { level, label, crashed } });
+  const st = L.caseStats([
+    v('proven', 'Coordinated rug: the dev and 5 other wallets are one operator, and 4 of them sold in the crash'),
+    v('proven', 'The dev and 2 other wallets are one operator; none of them sold in the crash'),
+    v('likely', 'Likely one operator: the dev and 14 other wallets; 2 of them sold in the crash'),
+    v('likely', 'Likely one operator: the dev and 8 other wallets; none of them sold in the crash'),
+    v('none', 'No coordinated group found in the wallets checked', false),
+  ]);
+  assert.deepEqual(st.ties, { proven: 1, likely: 1 });
+  assert.equal(st.byKey.proven, 2);
+  assert.equal(st.byKey.likely, 2);
+  const all = L.caseStats(sealedCases().map(c => ({ verdict: c.verdict })));
+  if (sealedCases().length === Object.keys(SEALED).length) assert.deepEqual(all.ties, { proven: 7, likely: 3 });
+});
+
+test('page wiring: every case stamp goes through caseStamp, cards and the case header use the headline helpers', () => {
+  const app = fs.readFileSync(path.join(root, 'public', 'app.js'), 'utf8').replace(/\r\n/g, '\n');
+  // the plain stamp() is called only inside caseStamp and in the seal feed's fallback for a case not on file
+  const plain = app.split('\n').filter(line => /(^|[^.\w])stamp\(/.test(line) && !/^\s*\/\//.test(line));
+  assert.equal(plain.length, 2, plain.join('\n'));
+  assert.ok(plain.some(line => /const el = stamp\(s\.key/.test(line)), 'caseStamp wraps stamp()');
+  assert.ok(plain.some(line => /caseStamp\(known, \{ small: true \}\) : stamp\(/.test(line)), 'the seal feed falls back to stamp() only for a case not on file');
+  const body = name => {
+    const i = app.indexOf(`function ${name}(`), j = app.indexOf('\n}\n', i);
+    assert.ok(i >= 0 && j > i, `${name} is missing`);
+    return app.slice(i, j);
+  };
+  assert.match(body('caseCard'), /caseStamp\(c, \{ small: true \}\)/);
+  assert.match(body('caseCard'), /cardVerdict\(c, 'cc-label'\)/);
+  assert.match(body('renderHeroCase'), /caseStamp\(c\)/);
+  assert.match(body('renderHeroCase'), /cardVerdict\(c, 'hc-label'\)/);
+  assert.match(body('cardVerdict'), /L\.verdictParts\(/);
+  assert.match(body('cardVerdict'), /L\.cardNotes\(/);
+  assert.match(body('caseHeader'), /caseStamp\(c\)/);
+  assert.match(body('caseHeader'), /verdict-detail/);
+  assert.match(body('caseHeader'), /L\.verdictDetails\(/);
+  assert.match(body('caseHeader'), /L\.tieNote\(c\)/);
+  assert.match(body('renderAgent'), /caseStamp\(\{ verdict: v \}, \{ small: true \}\)/);
+  assert.match(body('renderCase'), /L\.stampInfo\(c\)/);
+  assert.match(body('renderGrid'), /L\.STAMP_HELP\.tie/);
+  // no card shows the whole label as its headline
+  assert.ok(!/class: 'cc-label' \}, c\.verdict/.test(app) && !/h\('p', \{ class: 'cc-label'/.test(app));
 });

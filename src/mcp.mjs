@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // MCP server (stdio): lets any MCP client (Claude Desktop, Claude Code, other agents) run
-// investigations and read cases. Add it with: claude mcp add rug-detective -- node src/mcp.mjs
+// investigations and read cases. Add it with: claude mcp add rug-detective node src/mcp.mjs
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
@@ -35,7 +35,7 @@ const server = new McpServer({ name: 'rug-detective', version: '1.0.0' });
 
 server.registerTool('investigate_token', {
   title: 'Investigate a Solana token',
-  description: 'Run a full on-chain investigation of a Solana token (pump.fun and others): pulls every trade from the CoinGecko API, traces who funded the dev, launch buyers and dump sellers through relay wallets on Solana RPC, follows the money after the dump, and returns findings graded proven, likely or context, each with transaction links. Takes a few minutes on a fresh token; returns the saved case instantly unless refresh is true.',
+  description: 'Run a full on-chain investigation of a Solana token (pump.fun and others): pulls every trade from the CoinGecko API, traces who funded the dev, launch buyers and dump sellers through relay wallets on Solana RPC, follows the money after the dump, and returns findings graded proven, likely, fact or info, with transaction links for every tie and on-chain fact. Takes a few minutes on a fresh token; returns the saved case instantly unless refresh is true.',
   inputSchema: { mint: z.string().describe('Token mint address'), window_hours: z.number().min(2).max(72).optional().describe('Hours after launch to analyse, default 24'), refresh: z.boolean().optional() },
 }, async ({ mint, window_hours, refresh }) => {
   if (!isAddress(mint)) return fail('Not a Solana address.');
