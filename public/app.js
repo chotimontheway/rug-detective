@@ -236,7 +236,7 @@ async function showHome(tk) {
   const hero = h('section', { class: 'hero' },
     h('div', { class: 'hero-main' },
       h('p', { class: 'eyebrow' }, 'Solana token forensics'),
-      h('h1', {}, 'An AI agent that investigates Solana token crashes and links every wallet tie to the transaction behind it.'),
+      h('h1', {}, 'An AI agent that investigates Solana token crashes and links every wallet tie to its transaction.'),
       h('p', { class: 'lede' }, 'Paste a token address. The agent pulls every trade from the CoinGecko API, traces on Solana who funded the dev, the launch buyers and the dump sellers, follows the SOL back out, and grades only what the transactions prove.'),
       form, examples,
       h('ul', { class: 'proof-points' },
