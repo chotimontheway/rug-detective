@@ -4,7 +4,9 @@
 // measure fake volume, and the biggest sellers of the steepest one-minute falls (cliffs).
 import { sample } from '../util.mjs';
 
-export const CAPS = { early: 100, dumpers: 70, profit: 25, whales: 15, volumeSample: 60, sweep: 140, cliffSellers: 20 };
+// dumpers: sellers of the bursts that are not crash events (before the peak, or bought back);
+// crashDumpers: every seller of CRASH_SELL_MIN (0.1 SOL or $20) or more in the counted crash bursts (E4)
+export const CAPS = { early: 100, dumpers: 70, crashDumpers: 150, profit: 25, whales: 15, volumeSample: 60, sweep: 140, cliffSellers: 20 };
 // labels (data/addresses.json) of these kinds keep a wallet out of the early, whale and top earner
 // slots; never out of the dev, dump or cliff roles, and a label never changes an evidence level
 export const NOT_A_TRADER = new Set(['bot', 'mev', 'service', 'exchange', 'program', 'launchpad']);
@@ -48,12 +50,21 @@ export function selectWallets({ token, launchT, L, rnd, caps = CAPS, dev = null,
       .sort((a, b) => b.tokIn - a.tokIn).slice(0, caps.early).forEach(w => add(w.addr, 'early'));
   }
 
-  // sellers of the bursts at or after the peak first, then of the earlier ones
-  let n = 0;
-  const bursts = [...L.bursts.filter(b => b.start >= L.peak.t), ...L.bursts.filter(b => b.start < L.peak.t)];
-  for (const b of bursts) for (const s of b.sellers) {
-    if (n >= caps.dumpers) break;
-    if (s.sol >= 0.1 || s.usd >= 20) { add(s.w, 'dumper'); n++; }
+  // every seller of 0.1 SOL or $20 or more in the counted crash bursts (at or after the peak, not bought
+  // back), up to caps.crashDumpers; then the sellers of the other bursts at or after the peak and of the
+  // earlier ones while the dumpers stay under caps.dumpers
+  const big = s => s.sol >= 0.1 || s.usd >= 20;
+  const dumpers = new Set();
+  const counted = L.bursts.filter(b => b.start >= L.peak.t && !b.boughtBack);
+  const crashCap = caps.crashDumpers ?? caps.dumpers;
+  for (const b of counted) for (const s of b.sellers) {
+    if (dumpers.size >= crashCap) break;
+    if (big(s) && !dumpers.has(s.w)) { add(s.w, 'dumper'); dumpers.add(s.w); }
+  }
+  const rest = [...L.bursts.filter(b => b.start >= L.peak.t && b.boughtBack), ...L.bursts.filter(b => b.start < L.peak.t)];
+  for (const b of rest) for (const s of b.sellers) {
+    if (dumpers.size >= caps.dumpers) break;
+    if (big(s) && !dumpers.has(s.w)) { add(s.w, 'dumper'); dumpers.add(s.w); }
   }
 
   all.filter(w => w.solIn > 0 && !labelled(w.addr)).sort((a, b) => b.netSol - a.netSol || (a.addr < b.addr ? -1 : 1)).slice(0, caps.profit).forEach(w => add(w.addr, 'top_profit'));

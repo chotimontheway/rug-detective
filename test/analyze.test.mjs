@@ -478,7 +478,7 @@ test('KNDL: the label names a likely group holding the two biggest burst sellers
   const v = verdictFor(c);
   assert.equal(v.level, 'signal');
   // short: the rule in full is in the burst's finding
-  assert.match(v.label, /group G3 \(likely\) holds 2 of its 15 sellers, with 28 of its 35\.67 SOL, too few to explain the crash \(funding found for none of the 15\)/);
+  assert.match(v.label, /group G3 \(likely\) holds 2 of its 15 sellers, with 28 of its 35\.67 SOL, fewer than the 3 crash sellers the rule needs \(78\.5% of its SOL\) \(funding found for none of the 15\)/);
   assert.doesNotMatch(v.label, /no link found among its/);
   // the groups found are never set beside "no coordinated group found"
   assert.match(v.label, /; none of the 3 groups of tied wallets is tied to the dev, and each had fewer than 3 crash sellers$/);
@@ -488,7 +488,7 @@ test('KNDL: the label names a likely group holding the two biggest burst sellers
   assert.match(ng.text, /^Groups G1 \(proven, 2 wallets\), G2 \(proven, 2 wallets\) and G3 \(likely, 2 wallets\) are tied on chain/);
   assert.match(ng.text, /1 wallet of group G1 and 2 wallets of group G3 sold in the crash\. Apart from those groups, none of the traced wallets /);
   // the burst the signal names states the label's own words as a sentence
-  assert.match(find(c, 'dump_0').text, /Group G3 \(likely\) holds 2 of these 15 sellers, with 28 SOL of the 35\.67 SOL, fewer than the 3 crash sellers that make a group explain the crash; funding was found for none of the 15\.$/);
+  assert.match(find(c, 'dump_0').text, /Group G3 \(likely\) holds 2 of these 15 sellers, with 28 SOL of the 35\.67 SOL, fewer than the 3 crash sellers the rule needs \(78\.5% of the burst's SOL\); funding was found for none of the 15\.$/);
   assert.doesNotMatch(find(c, 'dump_0').text, /belong to group G3 \(likely\)\./);
   assert.equal(find(c, 'dump_0').numbers.fundingFoundSellers, 0);
   // with no group holding a burst seller the label still says so
@@ -525,7 +525,7 @@ test('QROK: in creator_fees the first time of the text names its day, the claims
   ];
   const dev = { ...kase().dev, feeClaims: claims, feeClaimsComplete: false, sweep: { complete: false, lastTime: hms('19:19:44') } };
   const t = find(kase({ dev, market: { ...kase().market, bursts: [burst(hms('18:36:00'), true)] } }), 'creator_fees').text;
-  assert.match(t, /^The dev wallet claimed at least 109\.9 SOL of creator fees in 2 or more claims; the first, 95\.55 SOL, at Dec 3 18:42:00 UTC, 6 min after the dump\. The dev wallet's transactions were read up to 19:19:44 UTC;/);
+  assert.match(t, /^The dev wallet claimed at least 109\.9 SOL of creator fees in 2 or more claims; the first, 95\.55 SOL, at Dec 3 18:42:00 UTC, 6 min after the crash\. The dev wallet's transactions were read up to 19:19:44 UTC;/);
   assert.match(t, / In the claim at 18:42:00 UTC the fee vaults paid out 95\.55 SOL,.* In the claim at 18:53:49 UTC the fee vaults paid out 14\.38 SOL,/);
   assert.equal((t.match(/Dec 3/g) || []).length, 1);
 });
@@ -768,7 +768,7 @@ test('operator_group says how many of its wallets sold in the crash, also with t
   const dev0 = find(kase({ groups: [grp({ devIn: true, level: 'proven', members: ['DEV', 'A', 'B'], crashSellers: 0 })] }), 'operator_group');
   assert.match(dev0.text, new RegExp(`The dev wallet is one of them\\. None of the 3 wallets of the group sold in the crash\\. ${CRASH_SELLER_RULE.replace(/[.$()]/g, '\\$&')} Why this level:`));
   assert.equal(dev0.numbers.crashSellerWallets, 0);
-  assert.match(CRASH_SELLER_RULE, /^A wallet counts as a crash seller when it sold 0\.1 SOL or \$20 or more at or after the peak, either in a burst of selling that was not bought back or in a one-minute fall of 30% or more among the 3 steepest of the window\.$/);
+  assert.match(CRASH_SELLER_RULE, /^A wallet counts as a crash seller when it sold 0\.1 SOL or \$20 or more at or after the peak, either in a burst of selling that was not bought back or in a one-minute fall of 30% or more among the 3 steepest of the window that sold at least 20% of the SOL of the crash's biggest fall, or when a wallet of its group sold that much of the tokens it sent there in such a fall\.$/);
   // the same count the verdict uses (QTERM: 9 of them sold in the crash)
   const g9 = grp({ devIn: true, level: 'proven', members: ['DEV', ...Array.from({ length: 15 }, (_, i) => 'W' + i)], crashSellers: 9, crashSharePct: 50 });
   const c9 = kase({ groups: [g9] });
@@ -787,12 +787,12 @@ test('with the launch outside the window, no group sentence claims what a group 
   const side = (id, members, crash) => grp({ id, members, addresses: members, crashSellers: crash, material: false, roleCount: {}, sources: [], links: { token_transfer: 1 }, fundedBeforeLaunch: null,
     trading: { solIn: 1, solOut: 1, netSol: 0, peakEarlyPct: 0, peakEarlyT: null, heldAtMigrationPct: null, burstSells: [] } });
   const one = find(kase({ market, groups: [side('G1', ['A', 'B'], 1)] }), 'no_group').text;
-  assert.match(one, /^Group G1 \(likely, 2 wallets\) is tied on chain, but it does not include the dev and fewer than 3 of its wallets sold in the crash, so it does not explain the token's fall; what it held at launch is not known, because the token was created before the analysed window\./);
+  assert.match(one, /^Group G1 \(likely, 2 wallets\) is tied on chain, but it does not include the dev and fewer than 3 of its wallets sold in the crash, so it does not meet the rules for a group behind the token's fall; what it held at launch is not known, because the token was created before the analysed window\./);
   assert.doesNotMatch(one, /10% of the supply at launch/);
   const two = find(kase({ market, groups: [side('G1', ['A', 'B'], 1), side('G2', ['C', 'D'], 0)] }), 'no_group').text;
-  assert.match(two, /^Groups G1 \(likely, 2 wallets\) and G2 \(likely, 2 wallets\) are tied on chain, but none of them includes the dev or has 3 or more wallets that sold in the crash, so they do not explain the token's fall; what they held at launch is not known, because the token was created before the analysed window\./);
+  assert.match(two, /^Groups G1 \(likely, 2 wallets\) and G2 \(likely, 2 wallets\) are tied on chain, but none of them includes the dev or has 3 or more wallets that sold in the crash, so they do not meet the rules for a group behind the token's fall; what they held at launch is not known, because the token was created before the analysed window\./);
   // with the launch in the window the share is stated as before
-  assert.match(find(kase({ groups: [side('G1', ['A', 'B'], 1)] }), 'no_group').text, /and it held under 10% of the supply at launch, so it does not explain the token's fall\./);
+  assert.match(find(kase({ groups: [side('G1', ['A', 'B'], 1)] }), 'no_group').text, /and it held under 10% of the supply at launch, so it does not meet the rules for a group behind the token's fall\./);
 });
 
 test('counts and times read right: one sell, a sell in the create second, none or one funded before launch', () => {
@@ -903,8 +903,8 @@ test('a group with 3 or more sellers in the signal burst says how many sold the 
   const g = grp({ members: ['A', 'B', 'C'], addresses: ['A', 'B', 'C'], material: false, roleCount: {}, crashSellers: 1, trading: { ...grp().trading, peakEarlyPct: 1, burstSells: [{ wallets: 3, sol: 3.09 }] } });
   const c = kase({ groups: [g], market: { ...kase().market, bursts: [b] } });
   const s = signalTie(c);
-  assert.match(s.label, /^group G1 \(likely\) holds 3 of its 5 sellers \(1 of them for 0\.1 SOL or \$20 or more\), with 3\.09 of its 7\.09 SOL, too few to explain the crash \(funding found for none of the 5\)$/);
-  assert.match(find(c, 'dump_0').text, /Group G1 \(likely\) holds 3 of these 5 sellers \(1 of them for 0\.1 SOL or \$20 or more\), with 3\.09 SOL of the 7\.09 SOL, fewer than the 3 crash sellers that make a group explain the crash; funding was found for none of the 5\.$/);
+  assert.match(s.label, /^group G1 \(likely\) holds 3 of its 5 sellers \(1 of them for 0\.1 SOL or \$20 or more\), with 3\.09 of its 7\.09 SOL, fewer than the 3 crash sellers the rule needs \(43\.6% of its SOL\) \(funding found for none of the 5\)$/);
+  assert.match(find(c, 'dump_0').text, /Group G1 \(likely\) holds 3 of these 5 sellers \(1 of them for 0\.1 SOL or \$20 or more\), with 3\.09 SOL of the 7\.09 SOL, fewer than the 3 crash sellers the rule needs \(43\.6% of the burst's SOL\); funding was found for none of the 5\.$/);
   // the only group found is the one the signal names: only that it is not tied to the dev is added
   assert.equal(verdictFor(c).label, `Crash with a burst of selling; ${s.label}; it is not tied to the dev`);
 });
@@ -925,7 +925,7 @@ test('OpenFile: a crash with no burst and no cliff after the peak gets one info 
     // over hours the same wallets trade both ways: gross totals, then the sellers that did not buy back
     'In that time 140 wallets sold for 50 SOL in 400 sells, and 90 wallets bought for 30 SOL in 210 buys; 61 of the sellers did not buy back what they sold. Of the 61 sellers that did not buy back, the biggest, BIG, sold 12.5 SOL (25% of all selling in that time). ' +
     '1 of the 2 biggest sellers belongs to group G1 (proven); 1 of the 2 was traced, and funding was found for it. The steepest one-minute fall in that time was 29.3%, from $30k to $21.2k in the minute from 16:28:00 UTC. ' +
-    'No lasting burst of selling and none of the 3 steepest one-minute falls of 30% or more came at or after the peak, so no wallet counts as a crash seller in this fall.');
+    'No lasting burst of selling and none of the 3 steepest one-minute falls of 30% or more came at or after the peak: no fall after the peak met the crash rules, so no wallet counts as a crash seller.');
   assert.deepEqual(f.evidence.map(e => e.sig), ['sb', 's2']);
   assert.equal(f.numbers.crashSellerWallets, 0);
   assert.deepEqual([f.numbers.sellers, f.numbers.sellTrades, f.numbers.buyTrades, f.numbers.netSellers], [140, 400, 210, 61]);
@@ -1053,7 +1053,7 @@ test('launch control: what the group held when the curve ended can be more than 
 test('creator fees: one claim of a cut-short read is one claim, and a later burst is named after the claim', () => {
   const dev = { ...kase().dev, feeClaims: [{ sol: 0.37, time: hms('19:31:00'), sig: 'fc' }], feeClaimsComplete: false, sweep: { complete: false, lastTime: hms('21:00:00'), txsChecked: 40 } };
   const f = find(kase({ dev, market: { ...kase().market, bursts: [burst(hms('18:20:00'), true), burst(hms('20:00:00'), true)] } }), 'creator_fees');
-  assert.match(f.text, /^The dev wallet claimed 0\.37 SOL of creator fees at Dec 3 19:31:00 UTC, 71 min after the dump \(the burst of selling at 18:20:00 UTC\) and 29 min before the burst of selling at 20:00:00 UTC\. The dev wallet's transactions were read up to 21:00:00 UTC; later claims in the window are not counted\./);
+  assert.match(f.text, /^The dev wallet claimed 0\.37 SOL of creator fees at Dec 3 19:31:00 UTC, 71 min after the crash \(the burst of selling at 18:20:00 UTC\) and 29 min before the burst of selling at 20:00:00 UTC\. The dev wallet's transactions were read up to 21:00:00 UTC; later claims in the window are not counted\./);
   assert.doesNotMatch(f.text, /or more claims/);
 });
 

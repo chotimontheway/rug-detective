@@ -378,7 +378,8 @@ test('C4: verdict levels and labels in plain words; crashed is kept as it is', (
   assert.deepEqual(verdictFor(kase({ market: { ...kase().market, drawdownPct: 40 } })), { level: 'none', label: 'No coordinated group found in the wallets checked', crashed: false });
   const g = { id: 'G1', level: 'likely', devIn: true, members: ['DEV', 'A', 'B'] };
   // after a crash the dev's group says whether its wallets sold in it
-  assert.equal(verdictFor(kase({ groups: [g] })).label, 'Likely one operator: the dev and 2 other wallets; none of them sold in the crash');
+  // (this market has no burst and no cliff after the peak: no fall met the crash rules, clause b)
+  assert.equal(verdictFor(kase({ groups: [g] })).label, 'Likely one operator: the dev and 2 other wallets; no fall after the peak met the crash rules, so none of them counts as a crash seller');
   assert.equal(verdictFor(kase({ groups: [{ ...g, level: 'weak' }] })).level, 'none');
   // every member sold in the crash: 'all of them' (two members: 'both'), never '3 of them' out of 3
   const crew = { id: 'G1', level: 'proven', devIn: false, material: true, crashSellers: 3, members: ['A', 'B', 'C'] };

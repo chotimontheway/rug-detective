@@ -43,14 +43,25 @@ export const who = (a, roles) => [acct(a), ...roleChips(roles && roles.get(a))];
 // prose with every address and signature turned into a Solscan link (addresses in full, mono),
 // each address followed by its role chips when roles are given. With findingNo (finding id to exhibit
 // number) and onFinding, a "finding dump_0" in the text reads "exhibit 7" and jumps to that exhibit.
+// A signature written as "(transfer <sig>)" links with the word as its label ("(transfer)"), so a transfer
+// never reads as the sale next to it; a bare signature links as "transaction".
+const SIG_WORD = /\((transfer|sale|sell|claim) $/;
 export function richText(text, roles, { findingNo, onFinding } = {}) {
   const frag = document.createDocumentFragment();
-  for (const p of tokenizeRich(text, findingNo)) {
-    if (p.type === 'text') frag.append(document.createTextNode(tidyText(p.value)));
-    else if (p.type === 'addr') frag.append(...who(p.value, roles));
+  const parts = tokenizeRich(text, findingNo);
+  parts.forEach((p, i) => {
+    const next = parts[i + 1];
+    if (p.type === 'text') {
+      const v = next && next.type === 'sig' ? p.value.replace(SIG_WORD, '(') : p.value;
+      frag.append(document.createTextNode(tidyText(v)));
+    } else if (p.type === 'addr') frag.append(...who(p.value, roles));
     else if (p.type === 'finding') frag.append(onFinding ? h('button', { type: 'button', class: 'linkish', onclick: () => onFinding(p.id) }, `exhibit ${p.n}`) : `exhibit ${p.n}`);
-    else frag.append(txLink(p.value, 'transaction'));
-  }
+    else {
+      const prev = parts[i - 1];
+      const word = prev && prev.type === 'text' ? (prev.value.match(SIG_WORD) || [])[1] : null;
+      frag.append(txLink(p.value, word || 'transaction'));
+    }
+  });
   return frag;
 }
 

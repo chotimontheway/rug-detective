@@ -17,12 +17,16 @@ const buyTx = (w, mint, slot, sig) => ({
   slot, blockTime: slot, transaction: { signatures: [sig], message: { accountKeys: [{ pubkey: w, signer: true }, { pubkey: 'POOL', signer: false }] } },
   meta: { preTokenBalances: [], postTokenBalances: [{ accountIndex: 1, owner: w, mint, uiTokenAmount: { amount: '1000', decimals: 6 } }] },
 });
+// a token's first transactions (asked by the hardened rule, E6) show two other buyers unless noBuyers
+// (a sniper needs a launch with 2 or more other buyers: one helper wallet is not enough)
 const depsFor = (txs, creations) => {
   const asked = [];
   return {
     asked,
-    history: async (addr, { dir }) => ({ txs: dir === 'before' ? txs.filter(t => t.slot < 1000) : txs.filter(t => t.slot > 1000) }),
-    findCreation: async mint => { asked.push(mint); return creations[mint] || null; },
+    history: async (addr, { dir }) => (creations[addr]
+      ? { txs: creations[addr].noBuyers ? [] : [buyTx('OTHER', addr, creations[addr].slot + 1, 'o' + addr), buyTx('OTHER2', addr, creations[addr].slot + 2, 'p' + addr)] }
+      : { txs: dir === 'before' ? txs.filter(t => t.slot < 1000) : txs.filter(t => t.slot > 1000) }),
+    findCreation: async mint => { asked.push(mint); return creations[mint] ? { sig: 'c' + mint, ...creations[mint] } : null; },
   };
 };
 

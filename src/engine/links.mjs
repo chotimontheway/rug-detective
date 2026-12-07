@@ -292,10 +292,17 @@ export function tokenTransfers(records, { isSender, supply = 1e9, minShare = MIN
       if (!(moved >= minShare * supply)) continue;
       const k = `${s}|${to}`;
       const e = out.get(k);
-      if (e) { e.count++; e.tok += moved; continue; }
-      out.set(k, { from: s, to, tok: moved, first: moved, sig: r.sig, slot: r.slot, t: r.t, count: 1 });
+      const one = { tok: moved, t: r.t ?? null, sig: r.sig };
+      if (e) {
+        e.count++; e.tok += moved; e.transfers.push(one);
+        // the first transfer of the pair is the earliest one, whatever order the records came in
+        if (r.t != null && (e.t == null || r.t < e.t)) Object.assign(e, { first: moved, sig: r.sig, slot: r.slot, t: r.t });
+        continue;
+      }
+      out.set(k, { from: s, to, tok: moved, first: moved, sig: r.sig, slot: r.slot, t: r.t, count: 1, transfers: [one] });
     }
   }
+  for (const e of out.values()) e.transfers.sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
   return [...out.values()];
 }
 
@@ -308,6 +315,8 @@ export function transferLink(x, supply = 1e9, fmt = n => String(Math.round(n))) 
       ? `${x.from} signed ${x.count} plain transfers of this token to ${x.to}, with no swap in the transactions, ${fmt(x.tok)} tokens (${pct(x.tok)}) in all; the first sent ${fmt(first)} tokens (${pct(first)}).`
       : `${x.from} signed a plain transfer of ${fmt(first)} tokens (${pct(first)}) to ${x.to}, with no swap in the transaction.`,
     tok: x.tok,
+    // each transfer with its time, so a transfer after a sale is not counted in it (see funnelsOf)
+    ...(Array.isArray(x.transfers) && x.transfers.length > 1 ? { transfers: x.transfers.slice(0, 100) } : {}),
   };
 }
 
@@ -488,7 +497,11 @@ export function delegateLinks(moves, { supply = 1e9, fmt = n => String(Math.roun
 // bundle's tip, so the investigation can check them for launch snipers (see sniperCheck). failed
 // counts lookups and reads that failed.
 // deps: { bundleOfTx(sig, t) -> { id } | { id: null }, bundleById(id), fetchTx(sig), blockSignatures(slot) }
-export async function findBundles({ creation, rows, traced, firstBuys = [], deps, mint = null, maxLookups = 40, maxAdjacent = 15, maxFetch = 60 }) {
+// When the first maxLookups questions are used up and candidates are left, the cap is raised once to
+// raiseTo (raised: true in the result).
+export const JITO_LOOKUPS = 40;
+export const JITO_LOOKUPS_RAISED = 80;
+export async function findBundles({ creation, rows, traced, firstBuys = [], deps, mint = null, maxLookups = JITO_LOOKUPS, raiseTo = maxLookups, maxAdjacent = 15, maxFetch = 60 }) {
   const bundles = [], links = [], notes = [], records = [];
   let fetchedTrades = 0, failed = 0;
   const bySig = new Map();
@@ -525,10 +538,11 @@ export async function findBundles({ creation, rows, traced, firstBuys = [], deps
   firstBuys.filter(f => slotCount.get(f.slot) >= 2).sort(byOrder).forEach(f => push(f.sig, f.t));
 
   const covered = new Set();
-  let lookups = 0, createLookup = null;
+  let lookups = 0, createLookup = null, cap = maxLookups, raised = false;
   for (const c of cands) {
     if (covered.has(c.sig)) continue;
-    if (lookups >= maxLookups) { notes.push(`Only the first ${maxLookups} transactions were checked against Jito's bundle records.`); break; }
+    if (lookups >= cap && cap < raiseTo) { cap = raiseTo; raised = true; }
+    if (lookups >= cap) { notes.push(`Only the first ${cap} transactions were checked against Jito's bundle records.`); break; }
     lookups++;
     let found;
     try { found = await deps.bundleOfTx(c.sig, c.t); } catch { found = undefined; failed++; }
@@ -605,7 +619,7 @@ export async function findBundles({ creation, rows, traced, firstBuys = [], deps
       }
     }
   }
-  return { bundles, links, lookups, createLookup, notes, records, failed };
+  return { bundles, links, lookups, createLookup, notes, records, failed, ...(raised ? { raised: true } : {}) };
 }
 
 // An adjacent placement becomes proven only when the same two wallets are also tied by a proven link of
@@ -636,12 +650,23 @@ export function gradeAdjacent(links) {
 // wallet is a launch sniper. A wallet whose launch buys are all of one or two creators is not one: it
 // can be the buyer wallet of an operator that launches tokens from several creator wallets (FAIL's
 // bundle buyers bought three launches of one other creator, each in its create slot).
+// Hardened (E6): a launch buy counts only when the launch's creator has no SOL tie to the wallet in the
+// transactions read (one paid the other, or both signed one transaction) and is not one of tiedTo (the
+// dev and the addresses that funded it), and the token had other buyers (a transaction right after
+// its create, signed by neither the wallet nor its creator, in which the signer's balance of it rose;
+// one read of the token's first transactions per launch). An operator can launch throwaway tokens
+// from wallets it funds and buy them alone to look like a sniper, or with one helper wallet of its own
+// beside it: so otherBuyers counts the distinct other buyers, and the wallet is a sniper only when at
+// least one of its counted launches had 2 or more of them. sniperLoose: the wallet meets the rule
+// without these tests; a link kept only because of them is likely, never proven.
 // deps: { history(addr, { dir, sig, slot, limit }) -> { txs }, findCreation(mint) -> { slot, creator } | null }
-// Returns { sniper, creators, launches: [{ mint, creator, createSlot, buySlot, slots, sig }], lookups, txs, buys }.
-// A failed read throws: the caller treats the wallet as not checked.
+// Returns { sniper, sniperLoose, creators, looseCreators, launches: [{ mint, creator, createSlot, buySlot,
+// slots, sig, tied, otherBuyers }], lookups, txs, buys }. A failed read of the wallet's history throws:
+// the caller treats the wallet as not checked; a failed read of a launch's first transactions leaves
+// that launch out of the hardened count.
 export const SNIPER_LAUNCH_SLOTS = 150;
 export const SNIPER_MIN_LAUNCHES = 3;
-export async function sniperCheck(w, { sig, slot, creator, mint, deps, limit = 40, maxLookups = 8, launchSlots = SNIPER_LAUNCH_SLOTS, minLaunches = SNIPER_MIN_LAUNCHES }) {
+export async function sniperCheck(w, { sig, slot, creator, mint, deps, limit = 40, maxLookups = 8, launchSlots = SNIPER_LAUNCH_SLOTS, minLaunches = SNIPER_MIN_LAUNCHES, tiedTo = new Set() }) {
   const before = await deps.history(w, { dir: 'before', sig, slot, limit });
   const after = await deps.history(w, { dir: 'after', sig, slot, limit });
   const txs = [...(before?.txs || []), ...(after?.txs || [])];
@@ -659,8 +684,34 @@ export async function sniperCheck(w, { sig, slot, creator, mint, deps, limit = 4
     }
   }
   const cands = [...buys.values()].sort((x, y) => Math.abs(x.slot - slot) - Math.abs(y.slot - slot) || (x.mint < y.mint ? -1 : 1));
+  // a SOL tie between the wallet and another address in the transactions read
+  const solTie = a => txs.some(t => {
+    const keys = (t?.transaction?.message?.accountKeys || []).map(k => k.pubkey ?? k);
+    const ia = keys.indexOf(w), ib = keys.indexOf(a);
+    if (ia < 0 || ib < 0) return false;
+    const sg = t.transaction.message.accountKeys;
+    if (sg[ia]?.signer && sg[ib]?.signer) return true;
+    const pre = t.meta?.preBalances || [], post = t.meta?.postBalances || [];
+    const da = (post[ia] ?? 0) - (pre[ia] ?? 0), db = (post[ib] ?? 0) - (pre[ib] ?? 0);
+    return (da < 0 && db > 0) || (da > 0 && db < 0);
+  });
+  const otherBuyersOf = async (m, cr) => {
+    if (!deps.history || !cr.sig) return null;
+    let h;
+    try { h = await deps.history(m, { dir: 'after', sig: cr.sig, slot: cr.slot, limit: 8 }); } catch { return null; }
+    const others = new Set();
+    for (const t of h?.txs || []) {
+      const p = (t?.transaction?.message?.accountKeys || []).find(k => k.signer);
+      const signer = p ? (p.pubkey ?? p) : null;
+      if (!signer || signer === w || signer === cr.creator) continue;
+      const pre = (t.meta?.preTokenBalances || []).filter(b => b.owner === signer && b.mint === m).reduce((x, b) => x + +b.uiTokenAmount.amount, 0);
+      const post = (t.meta?.postTokenBalances || []).filter(b => b.owner === signer && b.mint === m).reduce((x, b) => x + +b.uiTokenAmount.amount, 0);
+      if (post > pre) others.add(signer);
+    }
+    return others.size;
+  };
   const launches = [];
-  const creators = new Set();
+  const creators = new Set(), loose = new Set();
   let lookups = 0;
   for (const c of cands) {
     if (creators.size >= minLaunches || lookups >= maxLookups) break;
@@ -668,9 +719,15 @@ export async function sniperCheck(w, { sig, slot, creator, mint, deps, limit = 4
     const cr = await deps.findCreation(c.mint);
     if (!cr || cr.creator === creator || cr.creator === w) continue;
     const d = c.slot - cr.slot;
-    if (d >= 0 && d <= launchSlots) { launches.push({ mint: c.mint, creator: cr.creator, createSlot: cr.slot, buySlot: c.slot, slots: d, sig: c.sig }); creators.add(cr.creator); }
+    if (!(d >= 0 && d <= launchSlots)) continue;
+    loose.add(cr.creator);
+    const tied = tiedTo.has(cr.creator) || solTie(cr.creator);
+    const otherBuyers = tied ? null : await otherBuyersOf(c.mint, cr);
+    launches.push({ mint: c.mint, creator: cr.creator, createSlot: cr.slot, buySlot: c.slot, slots: d, sig: c.sig, tied, otherBuyers });
+    if (!tied && otherBuyers >= 1) creators.add(cr.creator);
   }
-  return { sniper: creators.size >= minLaunches, creators: creators.size, launches, lookups, txs: txs.length, buys: buys.size };
+  const crowded = launches.some(l => !l.tied && l.otherBuyers >= 2);
+  return { sniper: creators.size >= minLaunches && crowded, sniperLoose: loose.size >= minLaunches, creators: creators.size, looseCreators: loose.size, launches, lookups, txs: txs.length, buys: buys.size };
 }
 
 // What the sniper checks change: a launch sniper's create bundle and adjacent links are dropped; when a
@@ -680,24 +737,32 @@ export async function sniperCheck(w, { sig, slot, creator, mint, deps, limit = 4
 // Returns { links, dropped: { sniper, unchecked }, downgraded }.
 export function applySniperChecks(links, checks) {
   const isSniper = a => checks.get(a)?.sniper === true;
-  const wrapped = new Set(links.filter(l => l.kind === 'bundle' && l.createBundle && l.tipped && isSniper(l.b)).map(l => l.bundle));
-  const sniperOf = new Map(links.filter(l => l.kind === 'bundle' && wrapped.has(l.bundle) && l.tipped && isSniper(l.b)).map(l => [l.bundle, l.b]));
+  // a sniper by the rule before its hardening (E6): its placements are kept, as likely only
+  const looseOnly = a => !isSniper(a) && checks.get(a)?.sniperLoose === true;
+  const tipSniper = a => isSniper(a) || looseOnly(a);
+  const wrapped = new Set(links.filter(l => l.kind === 'bundle' && l.createBundle && l.tipped && tipSniper(l.b)).map(l => l.bundle));
+  const sniperOf = new Map(links.filter(l => l.kind === 'bundle' && wrapped.has(l.bundle) && l.tipped && tipSniper(l.b)).map(l => [l.bundle, l.b]));
   const out = [];
   const dropped = { sniper: 0, unchecked: 0 };
-  let downgraded = 0;
+  let downgraded = 0, hardened = 0;
   for (const l of links) {
     const checked = (l.kind === 'bundle' && l.createBundle) || l.kind === 'adjacent';
     if (!checked) { out.push(l); continue; }
     if (checks.has(l.b) && checks.get(l.b) == null) { dropped.unchecked++; continue; }
     if (isSniper(l.b)) { dropped.sniper++; continue; }
+    if (looseOnly(l.b) && l.level === 'proven') {
+      hardened++;
+      out.push({ ...l, level: 'likely', note: `${l.note} ${l.b} bought other creators' tokens within a minute of their creation, but those launches were tied to it or to the dev, or had no other buyers, so it is not counted as a launch sniper; this placement is likely only.` });
+      continue;
+    }
     if (l.kind === 'bundle' && wrapped.has(l.bundle) && l.level === 'proven') {
       downgraded++;
-      out.push({ ...l, level: 'likely', note: `${l.note} But ${sniperOf.get(l.bundle)} is a launch sniper that buys other creators' tokens within a minute of their creation, so the bundle may have been put together by that sniper around transactions it saw; it shows only that these transactions were sent at the same moment.` });
+      out.push({ ...l, level: 'likely', sameMoment: true, note: `${l.note} But ${sniperOf.get(l.bundle)} is a launch sniper that buys other creators' tokens within a minute of their creation, so the bundle may have been put together by that sniper around transactions it saw; it shows only that these transactions were sent at the same moment.` });
       continue;
     }
     out.push(l);
   }
-  return { links: out, dropped, downgraded };
+  return { links: out, dropped, downgraded, hardened };
 }
 
 // Section: which links count
@@ -719,15 +784,23 @@ export function applySniperChecks(links, checks) {
 // checked at the bundle's first transaction, l.tipAnchor). Returns { links, dropped, downgraded }:
 // dropped.busy counts links one of whose wallets was busy, busyExit those whose exit address was,
 // busyReceiver those whose receiver was.
-export function filterLinks(links, { actOf, busy, busyDest = busy, exempt = () => false, isSniper = () => false }) {
+// busyLoose(act): the busy rule before its hardening (E6); a link whose wallet is busy by it but not by
+// busy is kept as likely only (hardened counts them), and a tipper busy by it still downgrades.
+export function filterLinks(links, { actOf, busy, busyDest = busy, exempt = () => false, isSniper = () => false, busyLoose = busy }) {
   const dropped = { busy: 0, unknown: 0, busyExit: 0, busyReceiver: 0 };
   const quiet = { n: 0, spanSec: null };
-  let downgraded = 0;
+  let downgraded = 0, hardened = 0;
   const kept = [];
-  for (const l of links) {
+  for (const l0 of links) {
+    let l = l0;
     const xa = exempt(l.a) ? quiet : actOf(l.a, l.sig), xb = exempt(l.b) ? quiet : actOf(l.b, l.sig);
     if (xa == null || xb == null) { dropped.unknown++; continue; }
     if (busy(xa) || busy(xb)) { dropped.busy++; continue; }
+    const loose = [[l.a, xa], [l.b, xb]].filter(([, x]) => busyLoose(x));
+    if (loose.length && l.level === 'proven') {
+      hardened++;
+      l = { ...l, level: 'likely', note: `${l.note} ${listOf(loose.map(([a, x]) => `${a} made ${fmtN(x.n)} transactions in ${dur(x.spanSec)}`))}, but most of ${loose.length === 1 ? 'its own' : 'their own'} moved no value beyond the fee, so ${loose.length === 1 ? 'it is' : 'they are'} not counted as very busy; this link is likely only.` };
+    }
     if ((l.inSell || l.outsider) && busyDest(xb)) { dropped.busyReceiver++; continue; }
     if (l.kind === 'common_exit') {
       const xd = actOf(l.dest, l.destSig, 'exit');
@@ -741,18 +814,19 @@ export function filterLinks(links, { actOf, busy, busyDest = busy, exempt = () =
         const xt = actOf(tp, l.tipAnchor.sig);
         if (isSniper(tp)) why.push(`${tp} is a launch sniper that buys other creators' tokens within a minute of their creation`);
         else if (xt == null) why.push(`the activity of ${tp} could not be checked`);
-        else if (busy(xt)) why.push(`${tp} was a very busy address at that moment (${fmtN(xt.n)} transactions in ${dur(xt.spanSec)})`);
+        else if (busy(xt) || busyLoose(xt)) why.push(`${tp} was a very busy address at that moment (${fmtN(xt.n)} transactions in ${dur(xt.spanSec)})`);
       }
       if (why.length) {
         downgraded++;
-        kept.push({ ...l, level: 'likely', note: `${l.note} But ${why.join(', and ')}: a bundling service or a bot can put other people's transactions into one bundle, so the bundle shows only that these transactions were sent at the same moment.` });
+        kept.push({ ...l, level: 'likely', sameMoment: true, note: `${l.note} But ${why.join(', and ')}: a bundling service or a bot can put other people's transactions into one bundle, so the bundle shows only that these transactions were sent at the same moment.` });
         continue;
       }
     }
     kept.push(l);
   }
-  return { links: kept, dropped, downgraded };
+  return { links: kept, dropped, downgraded, hardened };
 }
+const listOf = xs => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
 
 // Section: exits, trading in step, fee shares
 
@@ -949,4 +1023,242 @@ export function feeShareLinks(dev, shares) {
     kind: 'fee_share', level: 'proven', a: dev, b: s.addr, sig: s.sig, slot: s.slot, t: s.time, bps: s.bps,
     note: `${dev} signed a pump.fun fee sharing update that pays ${s.bps / 100}% of this token's creator fees to ${s.addr}. Only the creator's key can sign it.`,
   }));
+}
+
+// Section: bundles of trades of any pump.fun token (cross-token)
+
+// The pump.fun bonding curve program and the PumpSwap pool program: a transaction that runs either of
+// them is a pump.fun trade or create, of this token or any other.
+export const PUMP_PROGRAMS = new Set(['6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P', 'pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA']);
+const CREATE_IX = /^Program log: Instruction: Create(?:V2)?$/;
+// What a transaction did on pump.fun: { signer, action: 'create' | 'buy' | 'sell', mint } for its first
+// signer (the fee payer), or null when it ran no pump.fun program or moved no token of its signer. A
+// create names the mint it created (a signer of the create whose token balance appears in it).
+export function pumpTrade(t) {
+  const msg = t?.transaction?.message;
+  if (!msg || t.meta?.err) return null;
+  const logs = t.meta?.logMessages || [];
+  const ran = logs.some(l => { const m = /^Program (\w+) invoke \[\d+\]$/.exec(l); return m && PUMP_PROGRAMS.has(m[1]); }) ||
+    msg.accountKeys.some(k => PUMP_PROGRAMS.has(k.pubkey ?? k));
+  if (!ran) return null;
+  const signers = msg.accountKeys.filter(k => k.signer).map(k => k.pubkey ?? k);
+  const signer = signers[0] || null;
+  if (!signer) return null;
+  const post = t.meta?.postTokenBalances || [], pre = t.meta?.preTokenBalances || [];
+  if (logs.some(l => CREATE_IX.test(l))) {
+    const created = signers.find(s => s !== signer && post.some(b => b.mint === s)) || post.find(b => !pre.some(p => p.mint === b.mint) && !NOT_LAUNCHES.has(b.mint))?.mint || null;
+    if (created) return { signer, action: 'create', mint: created };
+  }
+  // the signer's own change of each token other than SOL and dollar stablecoins
+  const ch = new Map();
+  for (const b of pre) if (b.owner === signer && !NOT_LAUNCHES.has(b.mint)) ch.set(b.mint, (ch.get(b.mint) || 0) - +b.uiTokenAmount.amount);
+  for (const b of post) if (b.owner === signer && !NOT_LAUNCHES.has(b.mint)) ch.set(b.mint, (ch.get(b.mint) || 0) + +b.uiTokenAmount.amount);
+  const moved = [...ch.entries()].filter(([, d]) => d !== 0).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]) || (a[0] < b[0] ? -1 : 1))[0];
+  if (!moved) return null;
+  return { signer, action: moved[1] > 0 ? 'buy' : 'sell', mint: moved[0] };
+}
+
+// Jito bundles of transactions the case already holds, of any token: the cosign transactions already
+// read, and the sells of slots where 2 or more traced wallets sold this token (cands, in that order,
+// [{ sig, t }]), up to maxLookups questions; a transaction already in a bundle found is not asked
+// again (covered). In each bundle found, every transaction is read and is a trade when it ran a
+// pump.fun program (pumpTrade): a buy, a sell or a create of any pump.fun token. The signers of 2 or
+// more distinct trade transactions are linked (proven), as in findBundles: a bundle in which one signer
+// both bought and sold one token is a sandwich and links nobody, and only signers that are traced
+// (isTraced) or traded this token (isTrader) are linked, each pair with at least one traced wallet. The
+// bundles keep crossToken: true, otherMint (a token other than this one traded in it, or null) and
+// createOf (the token whose create it holds, when that is another token). The tip checks, the busy
+// checks and the sniper checks of the investigation apply to the links as to any bundle link.
+// deps: { bundleOfTx(sig, t), bundleById(id), fetchTx(sig) }. Returns { bundles, links, lookups,
+// candidates, capped, reads, failed }.
+export const MAX_CROSS_LOOKUPS = 30;
+export async function crossTokenBundles({ cands, mint, isTraced, isTrader = () => false, deps, covered = new Set(), maxLookups = MAX_CROSS_LOOKUPS }) {
+  const bundles = [], links = [];
+  const seen = new Set(covered), ids = new Set();
+  let lookups = 0, reads = 0, failed = 0, capped = false;
+  const list = [];
+  for (const c of cands) if (c?.sig && !list.some(x => x.sig === c.sig)) list.push(c);
+  // the lookups are shared between the kinds of candidates (cand.kind: cosign transactions, sells in a
+  // counted crash event, other slot sells), taken in turn, so one kind never uses them all; inside a
+  // kind, candidates with first: true come first, then the given order
+  const kinds = [...new Set(list.map(c => c.kind ?? ''))];
+  const queues = kinds.map(k => list.filter(c => (c.kind ?? '') === k).map((c, i) => ({ c, i })).sort((x, y) => (y.c.first === true) - (x.c.first === true) || x.i - y.i).map(x => x.c));
+  const order = [];
+  for (let i = 0; queues.some(q => i < q.length); i++) for (const q of queues) if (i < q.length) order.push(q[i]);
+  const asked = {};
+  for (const c of order) {
+    if (seen.has(c.sig)) continue;
+    if (lookups >= maxLookups) { capped = true; break; }
+    asked[c.kind ?? 'other'] = (asked[c.kind ?? 'other'] || 0) + 1;
+    lookups++;
+    let found;
+    try { found = await deps.bundleOfTx(c.sig, c.t); } catch { found = undefined; failed++; }
+    seen.add(c.sig);
+    if (!found?.id || ids.has(found.id)) continue;
+    ids.add(found.id);
+    let b;
+    try { b = await deps.bundleById(found.id); } catch { b = null; failed++; }
+    if (!b || !Array.isArray(b.txs)) continue;
+    b.txs.forEach(s => seen.add(s));
+    const txs = [];
+    for (const [index, sig] of b.txs.entries()) {
+      let t = null;
+      reads++;
+      try { t = await deps.fetchTx(sig); } catch { t = null; failed++; }
+      const p = t ? pumpTrade(t) : null;
+      const signer = p?.signer || (t?.transaction?.message?.accountKeys?.find(k => k.signer)?.pubkey ?? null);
+      txs.push({ sig, index, signer, action: p ? p.action : 'other', ...(p ? { mint: p.mint } : {}), pays: t ? systemTransfers(t) : [] });
+    }
+    // SOL moved between two signers inside the bundle (a System transfer): the pair is tied by money,
+    // not only by the moment
+    const pairs = new Set(txs.flatMap(x => (x.pays || []).flatMap(q => [`${q.from}|${q.to}`, `${q.to}|${q.from}`])));
+    const paid = (a, b2) => pairs.has(`${a}|${b2}`);
+    for (const x of txs) delete x.pays;
+    const trades = txs.filter(x => x.action !== 'other' && x.signer);
+    const bySigner = new Map();
+    for (const x of trades) (bySigner.get(x.signer) || bySigner.set(x.signer, []).get(x.signer)).push(x);
+    const relevant = [...bySigner.keys()].filter(s => isTraced(s) || isTrader(s));
+    if (relevant.length < 2 || !relevant.some(isTraced)) continue;
+    const sandwich = [...bySigner.values()].some(xs => xs.some(x => x.action === 'buy' && xs.some(y => y.action === 'sell' && y.mint === x.mint)));
+    const otherMint = trades.find(x => x.mint && x.mint !== mint)?.mint || null;
+    const createOf = trades.find(x => x.action === 'create' && x.mint && x.mint !== mint)?.mint || null;
+    bundles.push({ id: b.id, source: 'jito', slot: b.slot, tippers: b.tippers || [], txs, crossToken: true, otherMint, ...(createOf ? { createOf } : {}), ...(sandwich ? { sandwich: true } : {}) });
+    if (sandwich || trades.length < 2) continue;
+    // one token bought by one signer and sold by another in the bundle: a searcher can put other
+    // people's trades around its own (a sandwich run from two wallets, a back-run behind a victim's
+    // sell), so the bundle shows only the moment
+    const opposite = trades.some(x => x.action === 'buy' && trades.some(y => y.action === 'sell' && y.mint === x.mint && y.signer !== x.signer));
+    // another token's create in the bundle, tipped by a wallet that is not its creator: a launch sniper
+    // can wrap another creator's create in its own bundle
+    const creator = createOf ? trades.find(x => x.action === 'create' && x.mint === createOf)?.signer || null : null;
+    const wrappedCreate = !!createOf && (b.tippers || []).length > 0 && !(b.tippers || []).includes(creator);
+    const anchor = relevant.find(isTraced);
+    const y = bySigner.get(anchor)[0];
+    const what = x => `pump.fun ${x.action} of ${x.mint === mint ? 'this token' : `token ${x.mint}`}`;
+    for (const s of relevant) {
+      if (s === anchor) continue;
+      const x = bySigner.get(s)[0];
+      const moneyTie = paid(anchor, s);
+      const weak = (opposite || wrappedCreate) && !moneyTie;
+      const but = !weak ? '' : opposite
+        ? ` But in this bundle one wallet bought a token and another wallet sold it: a searcher can put other people's trades around its own, so the bundle shows only that these transactions were sent at the same moment.`
+        : ` But the tip was paid by ${b.tippers.join(', ')}, not by ${creator || 'the creator'} that created token ${createOf}: a launch sniper can put another creator's create transaction into its own bundle, so the bundle shows only that these transactions were sent at the same moment.`;
+      links.push({
+        kind: 'bundle', level: weak ? 'likely' : 'proven', a: anchor, b: s, sig: x.sig, slot: b.slot, t: b.t ?? c.t ?? null,
+        note: `Jito bundle ${b.id} (slot ${b.slot}) holds the ${what(y)} by ${anchor} at position ${y.index + 1} and the ${what(x)} by ${s} at position ${x.index + 1}` +
+          ((b.tippers || []).length ? `; the tip was paid by ${b.tippers.join(', ')}` : '') + '. A bundle is sent as one unit by one party holding every signed transaction in it.' +
+          (createOf ? ` The bundle holds the create transaction of token ${createOf}.` : '') + but,
+        bundle: b.id, crossToken: true, otherMint, ...(createOf ? { createOf } : {}), ...((b.tippers || []).includes(s) ? { tipped: true } : {}),
+        ...(weak ? { sameMoment: true } : {}),
+        tippers: (b.tippers || []).slice(), tipAnchor: { sig: b.txs[0], slot: b.slot },
+      });
+    }
+  }
+  return { bundles, links, lookups, candidates: list.filter(c => !covered.has(c.sig)).length, capped, reads, failed, asked };
+}
+
+// Section: where the tokens of a seller that sold more than it bought came from
+
+// The plain transfers of this token into `to` in the given records, summed per sender (no floor per
+// transfer): Map sender -> { tok, sig (the first), slot, t, signed (the sender signed every one) }.
+// A transfer in a swap (swapLike) or one a program made (not plainTransfer) is not counted.
+export function inflowsBySender(records, to) {
+  const out = new Map();
+  for (const r of records.slice().sort(byOrder)) {
+    if (!r?.tok || !(r.tok[to] > 0) || !plainTransfer(r)) continue;
+    const senders = Object.keys(r.tok).filter(o => o !== to && r.tok[o] < 0);
+    const many = senders.length > 1 && Object.keys(r.tok).filter(o => r.tok[o] > 0).length > 1;
+    for (const s of senders) {
+      const moved = many && Array.isArray(r.xfers) ? Math.min(-r.tok[s], r.tok[to], r.xfers.filter(x => x.from === s && x.to === to).reduce((a, x) => a + x.tok, 0)) : Math.min(-r.tok[s], r.tok[to]);
+      if (!(moved > 0)) continue;
+      const e = out.get(s);
+      const signed = r.signers.includes(s);
+      if (e) { e.tok += moved; e.count++; e.signed = e.signed && signed; continue; }
+      out.set(s, { from: s, to, tok: moved, first: moved, count: 1, sig: r.sig, slot: r.slot, t: r.t, signed });
+    }
+  }
+  return out;
+}
+
+// Sellers that sold more of this token than they bought: the history of the token account each sold
+// from is read back from its last sell (up to readsPerSeller transactions in all: firstHop of them on
+// the seller's own account; when that read did not reach the start of the account and what it found
+// is under the excess, up to secondRead more, read on from where it stopped when it reached the first
+// sell, else from the first sell; the rest on the accounts of up to 2 senders that never traded this
+// token, one hop further back), and the plain transfers into it are summed per sender. A buy of this
+// token through another program (a swap the trade feed did not book to the seller: its signature is
+// not among the seller's buy rows) is counted apart in swapIn, so it is never read as a transfer and
+// it cuts the excess (see oversoldOf). Returns per seller { w, excess, hops: [{ from, to, tok, first,
+// sig, slot, t, signed, hop, trader }], swapIn: { tok, n, sig } | null, reads, complete } and the
+// records read. complete: the reads on the seller's own account reached its start with no gap. deps:
+// { tokenAccountOf(w, row) -> address | null (the account w sold from in that sell),
+// accountHistory(account, { sig, slot, limit }) -> { txs, exhausted } }. isTrader(addr): the address
+// traded this token (a trading sender is not followed further).
+export const ORIGIN_READS = 30;
+export const ORIGIN_FIRST_HOP = 20;
+export const ORIGIN_SECOND_READ = 10;
+export async function tokenOrigins({ sellers, rows, mint, isTrader = () => false, deps, readsPerSeller = ORIGIN_READS, firstHop = ORIGIN_FIRST_HOP, secondRead = ORIGIN_SECOND_READ }) {
+  const out = [], records = [];
+  let failed = 0;
+  for (const s of sellers) {
+    const own = rows.filter(r => r.w === s.w && r.side === 'sell').sort((a, b) => b.t - a.t || (b.slot ?? 0) - (a.slot ?? 0));
+    const booked = new Set(rows.filter(r => r.w === s.w && r.side === 'buy').map(r => r.sig));
+    const last = own[0];
+    const res = { w: s.w, excess: s.excess, hops: [], swapIn: null, reads: 0, complete: false };
+    out.push(res);
+    if (!last) continue;
+    const seenSigs = new Set();
+    const acctOf = new Map();
+    const readInto = async (owner, anchorRow, limit, hop) => {
+      let acct = acctOf.get(owner) ?? null;
+      if (!acctOf.has(owner)) {
+        try { acct = await deps.tokenAccountOf(owner, anchorRow); } catch { acct = null; failed++; }
+        acctOf.set(owner, acct);
+      }
+      if (!acct || limit <= 0) return { found: new Map(), exhausted: false, oldest: null, sigs: new Set() };
+      let h = null;
+      try { h = await deps.accountHistory(acct, { sig: anchorRow.sig, slot: anchorRow.slot, limit }); } catch { h = null; failed++; }
+      const txs = h?.txs || [];
+      res.reads += txs.length;
+      const sigs = new Set(txs.map(t => t?.transaction?.signatures?.[0]).filter(Boolean));
+      const recs = txs.map(t => txRecord(t, mint)).filter(Boolean).filter(r => !seenSigs.has(`${owner}|${r.sig}`));
+      for (const r of recs) seenSigs.add(`${owner}|${r.sig}`);
+      records.push(...recs);
+      const found = inflowsBySender(recs, owner);
+      for (const x of found.values()) res.hops.push({ from: x.from, to: owner, tok: x.tok, first: x.first, sig: x.sig, slot: x.slot, t: x.t, signed: x.signed, count: x.count, hop, trader: isTrader(x.from) });
+      if (hop === 1) {
+        // the seller's balance rose in a transaction that is no plain transfer and no buy the feed booked
+        // to it: a buy through another program
+        for (const r of recs) {
+          if (!(r.tok?.[owner] > 0) || plainTransfer(r) || booked.has(r.sig)) continue;
+          res.swapIn = res.swapIn || { tok: 0, n: 0, sig: r.sig };
+          res.swapIn.tok += r.tok[owner]; res.swapIn.n++;
+        }
+      }
+      const o = txs.at(-1);
+      return { found, exhausted: !!h?.exhausted, oldest: o ? { sig: o.transaction?.signatures?.[0], slot: o.slot } : null, sigs };
+    };
+    const first = await readInto(s.w, last, Math.min(firstHop, readsPerSeller), 1);
+    res.complete = first.exhausted;
+    const foundTok = () => res.hops.filter(h => h.hop === 1).reduce((a, h) => a + h.tok, 0) + (res.swapIn?.tok || 0);
+    if (!first.exhausted && foundTok() < (s.excess || 0) && readsPerSeller - res.reads > 0 && secondRead > 0) {
+      const firstSell = own.at(-1);
+      const reached = first.sigs.has(firstSell.sig);
+      const anchor = reached && first.oldest?.sig ? { sig: first.oldest.sig, slot: first.oldest.slot, w: s.w } : firstSell;
+      const second = await readInto(s.w, anchor, Math.min(secondRead, readsPerSeller - res.reads), 1);
+      res.complete = !!(second.exhausted && reached);
+    }
+    // the senders that never traded this token, biggest first: whose tokens they passed on
+    const firstHops = new Map();
+    for (const h of res.hops) if (h.hop === 1) { const e = firstHops.get(h.from); if (!e || h.tok > e.tok) firstHops.set(h.from, h); }
+    const quiet = [...firstHops.values()].filter(x => !isTrader(x.from)).sort((a, b) => b.tok - a.tok || (a.from < b.from ? -1 : 1)).slice(0, 2);
+    let left = readsPerSeller - res.reads;
+    for (const [i, q] of quiet.entries()) {
+      if (left <= 0) break;
+      const per = Math.max(1, Math.floor(left / (quiet.length - i)));
+      await readInto(q.from, { sig: q.sig, slot: q.slot, w: q.from }, per, 2);
+      left = readsPerSeller - res.reads;
+    }
+  }
+  return { origins: out, records, failed };
 }

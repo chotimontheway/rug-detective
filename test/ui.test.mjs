@@ -665,7 +665,8 @@ test('group take: "up to" when the creator fees are an upper bound; the crash sh
   const take = L.headlineTiles(c).find(t => t.key === 'take');
   assert.equal(take.value, '1,698.5 SOL');
   assert.equal(take.prefix, 'up to');
-  assert.match(take.sub, /^up to about \$100\.\d+k at the SOL price when investigated; the creator fees in it are an upper bound$/);
+  // one bound word per number: "up to $100.6k", never "up to about"
+  assert.match(take.sub, /^up to \$100\.\d+k at the SOL price of \$59; the creator fees in it are an upper bound$/);
   assert.equal(L.feeUpperBound({ ...c, findings: [{ id: 'group_pnl', group: 'G1', numbers: {} }] }, g), false);
   assert.equal(L.feeUpperBound(c, { ...g, feeSol: 0 }), false);
   // fees paid out to the fee share address only (OpenFile): not the dev's claims
@@ -727,9 +728,13 @@ const SEALED = {
   'Ggec5nKaN6mohmd2XbMai5kijZwp9TG18zTLEkU1nGry': 'Hanukkah', 'GzheoRy2WDYmQpGeUmzAueawfJ6JxYuShh6yCaEopump': 'MOOSUZY',
   'Hqvn717SjNvrn76t4zWrVDJj28rmt2GkaVpY9gXTpump': '2FA', 'HtAJygwwbzgND8MQLAmYo9Z1pJEqvV9fLXotnSW2RPEK': 'SURVIVE',
   'mz8Z8mcL9CbpiVNMW5q2uuMb4woZpq7jEiRX3qepump': 'OpenFile', 'SAFEPEaHa339vjPuLPjtZuAv8romUqgJsDJAC5rZWpf': 'QTERM',
+  'E7NF5SXkLybXKQkKFJ97zUtcoE6eBvZYmwbudNL4pump': 'UP', 'FgW5h66fLCs9zEpga3FGt5Tb6ZeSDRbbJyLH6xhrijNE': 'IR',
+  'Brk2SAbo4gVF7BsjiKyNztVXkZDycfhMHkHmSQu9YfvX': 'QCAT', '4EtuAKxrk6qbJnmHDc2YAHchLMwjxFtKMfTJS4DaRTjq': 'maxxxing',
+  '6E5fvvGPJUEhFgjz58tEwppXFYTsqaMFoyHXj2FEahhd': 'insane', 'GviMXQYgpdkTZJix1WDUxyhx8z8BoTMGfwWMis27pump': 'PMC',
 };
 const sealedCases = () => savedCases().filter(c => SEALED[c.mint]);
-const SOLD = /^(none|one|both|all|\d[\d,]*) of them sold in the crash\b/;
+// the sold clause, or in its place clause b) when no fall after the peak met the crash rules (it counts 0)
+const SOLD = /^(?:(?:none|one|both|all|\d[\d,]*) of them sold in the crash\b|no fall after the peak met the crash rules\b)/;
 const balanced = s => { let d = 0; for (const ch of s) { if (ch === '(') d++; else if (ch === ')' && (d -= 1) < 0) return false; } return d === 0; };
 
 test('verdict headline: the parts rejoin to the label word for word, never cut inside parentheses, a sold clause stays with its group', () => {
@@ -757,12 +762,12 @@ test('verdict headline: the parts rejoin to the label word for word, never cut i
     assert.ok(p.head.length <= 110 || hc.length === 1 || (hc.length === 2 && SOLD.test(hc[1])), `${name}: head of ${p.head.length} characters`);
     if (p.head.length > 110) long.push(name);
   }
-  if (cases.length === Object.keys(SEALED).length) assert.deepEqual(long, ['2FA'], 'only 2FA has a head over 110 characters (its sold clause carries a share)');
+  if (cases.length === Object.keys(SEALED).length) assert.deepEqual(long.sort(), ['2FA', 'OpenFile', 'P=3N15'], 'only 2FA (its sold clause carries a share), OpenFile and P=3N15 (no counted fall after the peak) have a head over 110 characters');
   const kndl = L.verdictParts(cases.find(c => SEALED[c.mint] === 'KNDL')?.verdict.label);
   if (kndl.head) {
     assert.equal(kndl.head, 'Crash with a burst of selling');
     assert.equal(kndl.rest.length, 2);
-    assert.match(kndl.rest[0], /^Group G1 \(likely\) holds 2 of its 15 sellers, .*\(funding found for 2 of the 15\)\.$/);
+    assert.match(kndl.rest[0], /^Group G\d+ \(likely\) holds 2 of its 15 sellers, .*\(funding found for 2 of the 15\)\.$/);
   }
   // made up labels: a "; " in parentheses never splits, a sold clause joins its head, no label at all is empty
   assert.deepEqual(L.verdictParts('Crash with a burst of selling; group G1 (likely; 2 wallets) holds 2 sellers; none of the 3 groups is tied to the dev'),
@@ -778,7 +783,7 @@ test('tie stamp: a proven or likely group not named as the cause of the crash we
   const tie = cases.filter(c => L.stampVariant(c) === 'tie').map(c => SEALED[c.mint]).sort();
   if (cases.length === Object.keys(SEALED).length) {
     // QC is no tie: 2 of its dev's group sold in the crash with 32% of the selling in one fall
-    assert.deepEqual(tie, ['2FA', 'Blep', 'FAIL', 'Jesus', 'MURTIN', 'OpenFile', 'P=3N15', 'PLATO', 'SURVIVE', 'Schrodinger'].sort());
+    assert.deepEqual(tie, ['2FA', 'Blep', 'FAIL', 'IR', 'Jesus', 'MURTIN', 'OpenFile', 'P=3N15', 'PLATO', 'QCAT', 'SURVIVE', 'Schrodinger', 'UP', 'insane'].sort());
   }
   for (const c of cases) {
     const name = SEALED[c.mint];
@@ -797,12 +802,16 @@ test('tie stamp: a proven or likely group not named as the cause of the crash we
     // the tie's line on the case page: in place of crashNote, and for every tie
     const tn = L.tieNote(c);
     assert.equal(!!tn, s.variant === 'tie', `${name}: tie line`);
-    if (tn) assert.match(tn, /^(Proven|Likely) tie: .* sold in the crash.*, so the stamp says who controls them( more than|, not) who caused the fall\.$/);
+    // a case that crashed with no counted fall after the peak says so in place of how many sold
+    if (tn) assert.match(tn, /^(Proven|Likely) tie: .*(?: sold in the crash.*, so| sold in the crash, and| counts as a crash seller and|; the steepest one-minute fall after the peak was [\d.]+%(?:, under the 30% the crash rules need)?, so) the stamp says who controls them( more than|, not) who caused the fall\.$/);
+    // (when the headline already says so, the line gives the steepest fall instead of saying it twice)
+    if (tn && L.noCrashEvent(c)) assert.match(tn, /(?:, but no fall after the peak met the crash rules \(the steepest one-minute fall after it was [\d.]+%\), so none of them counts as a crash seller and|; the steepest one-minute fall after the peak was [\d.]+%(?:, under the 30% the crash rules need)?, so) the stamp says who controls them, not who caused the fall\.$/, `${name}: no counted fall`);
   }
   const by = n => cases.find(c => SEALED[c.mint] === n);
   if (by('QC')) assert.equal(L.stampInfo(by('QC')).text, 'LIKELY');
   if (by('2FA')) assert.match(L.tieNote(by('2FA')), /but fewer than 3 of them sold in the crash, with under 10% of the selling in each fall, so/);
   if (by('FAIL')) assert.equal(L.tieNote(by('FAIL')), 'Proven tie: transactions tie these wallets to each other, but fewer than 3 of them sold in the crash, so the stamp says who controls them, not who caused the fall.');
+  if (by('P=3N15')) assert.equal(L.tieNote(by('P=3N15')), 'Likely tie: funding patterns or weaker on-chain ties link these wallets; the steepest one-minute fall after the peak was 27.3%, under the 30% the crash rules need, so the stamp says who controls them, not who caused the fall.');
   if (by('Schrodinger')) assert.equal(L.tieNote(by('Schrodinger')), 'Proven tie: transactions tie these wallets to each other, but only one of these 5 wallets sold in the crash, so the stamp says who controls them more than who caused the fall.');
   // the label rules on their own
   const v = (level, label, crashed = true) => ({ verdict: { level, label, crashed } });
@@ -909,7 +918,7 @@ test('stats split the ties out of the proven and likely counts', () => {
   assert.equal(st.byKey.proven, 2);
   assert.equal(st.byKey.likely, 2);
   const all = L.caseStats(sealedCases().map(c => ({ verdict: c.verdict })));
-  if (sealedCases().length === Object.keys(SEALED).length) assert.deepEqual(all.ties, { proven: 7, likely: 3 });
+  if (sealedCases().length === Object.keys(SEALED).length) assert.deepEqual(all.ties, { proven: 8, likely: 6 });
 });
 
 test('page wiring: every case stamp goes through caseStamp, cards and the case header use the headline helpers', () => {
@@ -932,11 +941,481 @@ test('page wiring: every case stamp goes through caseStamp, cards and the case h
   assert.match(body('cardVerdict'), /L\.cardNotes\(/);
   assert.match(body('caseHeader'), /caseStamp\(c\)/);
   assert.match(body('caseHeader'), /verdict-detail/);
-  assert.match(body('caseHeader'), /L\.verdictDetails\(/);
+  // the detail lines through headerDetails (verdictDetails without clause a) when the numbers are shown)
+  assert.match(body('caseHeader'), /L\.headerDetails\(c\)/);
   assert.match(body('caseHeader'), /L\.tieNote\(c\)/);
   assert.match(body('renderAgent'), /caseStamp\(\{ verdict: v \}, \{ small: true \}\)/);
   assert.match(body('renderCase'), /L\.stampInfo\(c\)/);
   assert.match(body('renderGrid'), /L\.STAMP_HELP\.tie/);
   // no card shows the whole label as its headline
   assert.ok(!/class: 'cc-label' \}, c\.verdict/.test(app) && !/h\('p', \{ class: 'cc-label'/.test(app));
+});
+
+// The UI batch: the engine batch's contract fields (groups[].prePeak, crashSol, crashShareAllPct,
+// crashMaxFall, devTake, feeRecipient, market.crashSol and earlierCrash, dataQuality.untracedBursts,
+// oversold, bundles[].crossToken), the label clauses a), b) and c), the side group summary, the grid
+// order and the recurring wallets index. test/fixtures/ui-contract holds small made up cases that carry
+// every field; the saved cases (older files) must show none of the notes whose field they lack.
+const contractDir = path.join(root, 'test', 'fixtures', 'ui-contract');
+const contract = () => Object.fromEntries(fs.readdirSync(contractDir).filter(f => f.endsWith('.json')).map(f => { const c = readJson(path.join(contractDir, f)); return [c.token.symbol, c]; }));
+const v1Cases = () => fs.readdirSync(path.join(root, 'test', 'fixtures', 'cases-v1')).filter(f => f.endsWith('.json')).map(f => readJson(path.join(root, 'test', 'fixtures', 'cases-v1', f)));
+const asItem = c => JSON.parse(JSON.stringify({ mint: c.mint, verdict: c.verdict, generatedAt: c.generatedAt, facts: L.listFacts(c) }));
+const NO_GROUP_BLAME = /\b(insiders?|rug(ged)?|dump(ed|ing)?)\b/i;
+
+test('label clauses a), b) and c): a) is a detail line, b) joins the headline and counts 0 crash sellers, c) keeps "In that burst"', () => {
+  const v = (level, label, crashed = true) => ({ verdict: { level, label, crashed } });
+  const a = "The dev and 2 other wallets are one operator; none of them sold in the crash; the group's 3 wallets had all sold out before the peak, for a net 72.89 SOL on their trades; 2 other groups of tied wallets had 3 or more crash sellers each";
+  assert.deepEqual(L.verdictParts(a), { head: 'The dev and 2 other wallets are one operator; none of them sold in the crash',
+    rest: ["The group's 3 wallets had all sold out before the peak, for a net 72.89 SOL on their trades.", '2 other groups of tied wallets had 3 or more crash sellers each.'] });
+  assert.equal(L.labelGroupCrashSellers(a), 0);
+  assert.equal(L.stampVariant(v('proven', a)), 'tie');
+  assert.deepEqual(L.cardNotes(v('proven', a)), ["The group's 3 wallets had all sold out before the peak, for a net 72.89 SOL on their trades.", '2 other groups of tied wallets had 3 or more crash sellers each.']);
+  const part = "Likely one operator: the dev and 14 other wallets; 2 of them sold in the crash, under 10% of the selling in each of its falls; 4 of the group's 15 wallets had sold out before the peak, for a net 1,080.91 SOL on their trades";
+  assert.deepEqual(L.verdictParts(part).rest, ["4 of the group's 15 wallets had sold out before the peak, for a net 1,080.91 SOL on their trades."]);
+  assert.equal(L.labelGroupCrashSellers(part), 2);
+  assert.equal(L.stampVariant(v('likely', part)), 'tie');
+  assert.deepEqual(L.cardNotes(v('likely', part)), ["4 of the group's 15 wallets had sold out before the peak, for a net 1,080.91 SOL on their trades."]);
+  assert.ok(L.PRE_PEAK_CLAUSE.test(L.labelClauses(part)[2]));
+  // b): no fall after the peak met the crash rules; it says how many sold (none), so no tie rule line
+  const b = 'Likely one operator: the dev and 1 other wallet; no fall after the peak met the crash rules, so none of them counts as a crash seller';
+  assert.deepEqual(L.verdictParts(b), { head: b, rest: [] });
+  assert.equal(L.labelGroupCrashSellers(b), 0);
+  assert.equal(L.stampVariant(v('likely', b)), 'tie');
+  assert.equal(L.stampVariant(v('proven', 'The dev and 2 other wallets are one operator; no fall after the peak met the crash rules, so none of them counts as a crash seller')), 'tie');
+  assert.deepEqual(L.cardNotes(v('likely', b)), []);
+  assert.equal(L.crashNote({ ...v('likely', b), groups: [{ id: 'G1', level: 'likely', members: ['a', 'b'], crashSellers: 0 }] }), null);
+  assert.equal(L.crashSellersOf(v('likely', b)), 0);
+  const ba = `${b}; the group's 2 wallets had all sold out before the peak, for a net 12.00 SOL on their trades`;
+  assert.deepEqual(L.verdictParts(ba), { head: b, rest: ["The group's 2 wallets had all sold out before the peak, for a net 12.00 SOL on their trades."] });
+  // c): the KNDL style signal clause in its new words keeps its lead and its parentheses
+  const c = 'Crash with a burst of selling; group G1 (likely) holds 2 of its 15 sellers, with 27.99 of its 35.67 SOL, fewer than the 3 crash sellers the rule needs (78.47% of its SOL) (funding found for 2 of the 15); none of the 5 groups of tied wallets is tied to the dev, and each had fewer than 3 crash sellers';
+  assert.deepEqual(L.verdictDetails(c), [
+    { lead: 'In that burst: ', text: 'group G1 (likely) holds 2 of its 15 sellers, with 27.99 of its 35.67 SOL, fewer than the 3 crash sellers the rule needs (78.47% of its SOL) (funding found for 2 of the 15).' },
+    { lead: null, text: 'None of the 5 groups of tied wallets is tied to the dev, and each had fewer than 3 crash sellers.' }]);
+  assert.equal(L.verdictParts(c).head, 'Crash with a burst of selling');
+  assert.equal(L.stampVariant(v('signal', c)), null);
+  assert.deepEqual(L.cardNotes(v('signal', c)), ['None of the 5 groups of tied wallets is tied to the dev, and each had fewer than 3 crash sellers.']);
+  // the old words still parse: KNDL's "too few to explain the crash" and the v1 fixture labels
+  const kndl = 'Crash with a burst of selling; group G1 (likely) holds 2 of its 15 sellers, with 27.99 of its 35.67 SOL, too few to explain the crash (funding found for 2 of the 15); none of the 5 groups of tied wallets is tied to the dev, and each had fewer than 3 crash sellers';
+  assert.equal(L.verdictDetails(kndl)[0].lead, 'In that burst: ');
+  for (const old of v1Cases()) {
+    const p = L.verdictParts(old.verdict.label);
+    assert.ok(p.head && [p.head, ...p.rest].every(balanced), old.token.symbol);
+    assert.equal(L.stampInfo(old).text, L.STAMP_TEXT[L.verdictKey(old.verdict)], `${old.token.symbol}: a v1 label wears its plain stamp`);
+    assert.deepEqual(L.cardNotes(old), [], `${old.token.symbol}: no card note`);
+    assert.deepEqual(L.derivedNotes(old), [], `${old.token.symbol}: no derived note`);
+  }
+});
+
+test('pre-peak exit (A1): the numbers once in the case header, the clause on the card, a red stamp too, never twice', () => {
+  const fx = contract();
+  const exit = fx.EXIT, g = exit.groups[0];
+  // the net first, then received and spent, the supply sold and the last sell
+  assert.equal(L.prePeakNote(exit), `The 3 wallets of group G1 had all sold out 4 min 19 s before the peak, for a net +72.89 SOL on their own trades of this token (80.91 SOL received, 8.02 SOL spent), and sold 25.1% of the supply; the last sell was on Dec 2 19:56:41 UTC (${g.prePeak.lastSellSig}).`);
+  // the card clause is the label's clause a) word for word
+  assert.equal(L.prePeakClause(L.prePeakExit(exit)), L.labelClauses(exit.verdict.label)[2]);
+  const cards = L.cardNotes(exit);
+  assert.equal(cards.filter(n => /sold out before the peak/.test(n)).length, 1, 'the clause shows once');
+  assert.deepEqual(L.cardNotes(asItem(exit)), cards, 'the list item reads the same as the case file');
+  // an older label without clause a): the card adds it from prePeak, after the tie rule when there is one
+  const older = { ...exit, verdict: { ...exit.verdict, label: 'The dev and 2 other wallets are one operator; none of them sold in the crash; 2 other groups of tied wallets had 3 or more crash sellers each' } };
+  assert.deepEqual(L.cardNotes(older), cards);
+  assert.deepEqual(L.cardNotes(asItem(older)), cards);
+  const quiet = { ...exit, verdict: { ...exit.verdict, label: 'One operator controlled 3 wallets that held 25.1% of the supply at launch' } };
+  assert.deepEqual(L.cardNotes(quiet).slice(0, 2), ['Fewer than 3 of them sold in the crash.', "The group's 3 wallets had all sold out before the peak, for a net 72.89 SOL on their trades."]);
+  // QC style: a red LIKELY keeps its stamp and gains the note
+  const red = fx.QCX;
+  assert.equal(L.stampInfo(red).text, 'LIKELY');
+  assert.deepEqual(L.cardNotes(red), ["4 of the group's 15 wallets had sold out before the peak, for a net 80.91 SOL on their trades."]);
+  assert.equal(L.prePeakNote(red), `4 of the 15 wallets of group G1 had sold out before the peak, for a net +80.91 SOL on their own trades of this token (93.21 SOL received, 12.3 SOL spent); the last of them sold on Dec 2 18:58:55 UTC, 1 h 2 min before the peak (${red.groups[0].prePeak.lastSellSig}). Before the peak, the group's wallets together sold 11.2% of the supply.`);
+  assert.deepEqual(L.cardNotes(asItem(red)), L.cardNotes(red));
+  // under 10 SOL, no prePeak, a signal: nothing
+  assert.equal(L.prePeakExit(fx.NOFALL), null, 'a net of 2.2 SOL is under the bar');
+  assert.equal(L.prePeakNote({ ...exit, groups: exit.groups.map(({ prePeak, ...x }) => x) }), null);
+  assert.equal(L.prePeakNote(fx.SIG), null);
+  assert.equal(L.prePeakClause(null), null);
+  assert.equal(L.PRE_PEAK_MIN_SOL, 10);
+  assert.equal(L.fmtGap(259), '4 min 19 s');
+  assert.equal(L.fmtGap(58500), '16 h 15 min');
+  assert.equal(L.fmtGap(266400), '3 days 2 h');
+  // the tie legend and help say what the group made before the fall is shown
+  for (const help of [L.STAMP_HELP.tie, L.TIE_HELP.proven, L.TIE_HELP.likely]) assert.match(help, /When the group sold out before the peak for a net 10 SOL or more, what it made is shown with the verdict\.$/);
+});
+
+test('side group summary (A2, A3): the other proven or likely groups that matter, with their net, never called insiders', () => {
+  const fx = contract();
+  const exit = fx.EXIT;
+  const rows = L.sideGroupRows(exit);
+  assert.deepEqual(rows.map(r => [r.id, r.why]), [['G2', ['crash', 'fall']], ['G4', ['launch']]], 'G3 made 4.1% of the crash selling and 12% of one fall, and lost money');
+  assert.equal(L.sideGroupLine(rows[0]), 'Group G2 (proven, 4 wallets, not tied to the dev on chain) made 13.2% of all crash selling and 52% of one 30.03 SOL burst (net -8.59 SOL on its SOL trades in this window).');
+  assert.equal(L.sideGroupLine(rows[1]), 'Group G4 (proven, 2 wallets, not tied to the dev on chain) held 15.6% of the supply at launch (net +7.27 SOL on its SOL trades in this window).');
+  assert.equal(L.cardNotes(exit).at(-1), L.sideGroupLine(rows[0]), 'the card shows the one that stands out most');
+  assert.equal(L.maxFallText({ pct: 32.1, sol: 40, kind: 'cliff' }), '32.1% of one 40 SOL one-minute fall');
+  assert.equal(L.sideTieText(rows[0]), 'not tied to the dev on chain');
+  // a group that netted more than the verdict's group (and 20 SOL or more); less than it is not listed
+  const rich = { ...exit, groups: exit.groups.map(x => (x.id === 'G4' ? { ...x, trading: { ...x.trading, netSol: 80, peakEarlyPct: 0 } } : x)) };
+  assert.equal(L.sideGroupLine(L.sideGroupRows(rich).find(r => r.id === 'G4')), "Group G4 (proven, 2 wallets, not tied to the dev on chain) netted +80 SOL on its SOL trades in this window, more than the 73.57 SOL the verdict's group made.");
+  const poor = { ...exit, groups: exit.groups.map(x => (x.id === 'G4' ? { ...x, trading: { ...x.trading, netSol: 50, peakEarlyPct: 0 } } : x)) };
+  assert.deepEqual(L.sideGroupRows(poor).map(r => r.id), ['G2']);
+  // no verdict group: a take of 20 SOL or more is enough
+  assert.deepEqual(L.sideGroupRows(fx.SIG).map(r => r.id), ['G1', 'G2']);
+  assert.equal(L.sideGroupLine(L.sideGroupRows(fx.SIG)[1]), 'Group G2 (proven, 2 wallets, not tied to the dev on chain) netted +40.85 SOL on its SOL trades in this window.');
+  assert.equal(L.sideGroupLine(L.sideGroupRows(fx.NOFALL)[0]), 'Group G2 (proven, 8 wallets, not tied to the dev on chain) held 20.7% of the supply at launch and netted +131.6 SOL on its SOL trades in this window, more than the 2.36 SOL the verdict\'s group made.');
+  assert.deepEqual(L.sideGroupRows({ verdict: { level: 'none', label: 'x' } }), []);
+  assert.equal(L.sideGroupLine(null), null);
+  // A2: a side group named in a line carries its net after its name, once; the verdict's group does not
+  const nets = L.sideGroupNets(exit);
+  assert.deepEqual(nets, { G2: -8.59, G3: -29.16, G4: 7.27 });
+  const text = exit.findings.find(f => f.id === 'other_crash_groups').text;
+  const shown = L.withGroupNets(text, nets);
+  assert.match(shown, /group G2 \(proven, 4 wallets, net -8\.59 SOL on its SOL trades in this window\), all 4, /);
+  assert.match(shown, /group G3 \(likely, 3 wallets, net -29\.16 SOL on its SOL trades in this window\), all 3, /);
+  assert.equal(L.withGroupNets(shown, nets), shown, 'never twice');
+  assert.equal(L.withGroupNets('the wallets of group G1 (proven) sold', nets), 'the wallets of group G1 (proven) sold');
+  assert.equal(L.withGroupNets('group G2 (proven) and group G2 (proven)', nets), 'group G2 (proven, net -8.59 SOL on its SOL trades in this window) and group G2 (proven)');
+  assert.equal(L.withGroupNets('group G2 (proven)', nets, { skip: 'G2' }), 'group G2 (proven)');
+  assert.equal(L.withGroupNets(null, nets), '');
+  // in a card note from the label, from the case file or from the list item's facts
+  const none = { verdict: { level: 'none', label: 'Crash without a burst of selling; group G2 (4 tied wallets) is not tied to the dev or the crash', crashed: true } };
+  assert.deepEqual(L.cardNotes({ ...none, facts: { nets: { G2: -8.59 } } }), ['Group G2 (4 tied wallets, net -8.59 SOL on its SOL trades in this window) is not tied to the dev or the crash.']);
+  assert.deepEqual(L.cardNotes(none), ['Group G2 (4 tied wallets) is not tied to the dev or the crash.']);
+  assert.deepEqual(L.listFacts(fx.SIG).nets, { G1: 12.14 });
+  // none of these lines blames a group the transactions do not tie to the crash
+  for (const c of [...Object.values(fx), ...allCases()]) {
+    for (const r of L.sideGroupRows(c)) {
+      const line = L.sideGroupLine(r);
+      assert.ok(line && !NO_GROUP_BLAME.test(line) && !/undefined|NaN|null/.test(line), `${c.token.symbol}: ${line}`);
+      assert.ok(r.devIn || line.includes('not tied to the dev on chain'));
+    }
+  }
+});
+
+test('takes (A4, B5): "at least", "up to" or "about"; the fee recipient not counted; a dev take when the dev is outside the verdict group', () => {
+  const fx = contract();
+  const tile = (c, key) => L.headlineTiles(c).find(t => t.key === key);
+  const exit = tile(fx.EXIT, 'take');
+  assert.equal(exit.prefix, 'at least');
+  assert.equal(exit.value, '73.57 SOL');
+  assert.equal(exit.sub, "at least $4.4k at the SOL price of $60 on Dec 6; the dev's creator fee reads stopped at Dec 2 21:01 UTC, so later claims are not in it");
+  assert.equal(exit.note, `Creator fee claims also paid 58.92 SOL in 3 claims to the fee recipient ${fx.EXIT.feeRecipient.addr}; one claim can include the fees of other tokens. No tie to these wallets was found on chain, so it is in no take.`);
+  const red = tile(fx.QCX, 'take');
+  assert.equal(red.prefix, 'about');
+  // "about": the trading part is exact, the fees carry both bounds, so the line splits them
+  assert.equal(red.sub, "about $5.3k at the SOL price of $60 on Dec 6; +80.91 SOL from trades plus up to 7.71 SOL of creator fees, which can include the dev's other tokens; its fee reads stopped at Dec 2 21:31 UTC, so later claims are missing");
+  assert.equal(red.note, `Creator fee claims also paid at least 22.25 SOL in 2 claims to the fee recipient ${fx.QCX.feeRecipient.addr}; one claim can include the fees of other tokens. No tie to these wallets was found on chain, so it is in no take.`);
+  assert.equal(tile(fx.NOFALL, 'take').prefix, 'up to');
+  assert.equal(tile(fx.REPA, 'take').prefix, undefined, 'an exact take has no word');
+  // B5: TWIN style, the dev in no group the verdict names
+  const sig = tile(fx.SIG, 'devtake');
+  assert.deepEqual({ label: sig.label, prefix: sig.prefix, value: sig.value, sub: sig.sub }, { label: 'Dev take', prefix: 'up to', value: '39.02 SOL', sub: '+7.49 SOL on its trades, 31.53 SOL paid to the address it named for its fees; the dev is not in a group the verdict names' });
+  assert.equal(tile(fx.SIG, 'take'), undefined);
+  assert.equal(tile(fx.EXIT, 'devtake'), undefined, 'the dev is in the verdict group: its take is in the group take');
+  assert.equal(L.devTakeInfo({ devTake: { tradingNet: 0, claimsSol: 0, feeShareSol: 0, total: 0, bound: 'exact', inVerdictGroup: false } }), null, 'a dev that neither traded nor took fees gets no tile');
+  // a fee recipient with no take tile to sit under gets its own tile
+  const lone = { ...fx.SIG, devTake: undefined, feeRecipient: { addr: fx.EXIT.feeRecipient.addr, sol: 10.46, claims: 1, firstT: null, complete: true, tied: false } };
+  assert.deepEqual(tile(lone, 'feerecipient'), { key: 'feerecipient', label: 'Creator fee recipient', value: '10.46 SOL', sub: 'paid to it by creator fee claims; in no take', note: `Creator fee claims also paid 10.46 SOL in 1 claim to the fee recipient ${fx.EXIT.feeRecipient.addr}; one claim can include the fees of other tokens. No tie to the dev was found on chain, so it is in no take.` });
+  assert.equal(L.feeRecipientLine({ feeRecipient: { ...lone.feeRecipient, tied: true } }), null, 'only a recipient the engine found no tie for');
+  // the derived notes for agents carry the same words
+  assert.ok(L.derivedNotes(fx.SIG).includes('Dev take, outside any group the verdict names: up to 39.02 SOL (+7.49 SOL on its trades, 31.53 SOL paid to the address it named for its fees).'));
+  assert.ok(L.derivedNotes(fx.EXIT).includes("Group take of group G1: at least 73.57 SOL; the dev's creator fee reads stopped at Dec 2 21:01:00 UTC."));
+  // every tile of every case has plain values
+  for (const c of [...Object.values(fx), ...allCases(), ...v1Cases()]) {
+    for (const t of L.headlineTiles(c)) assert.ok(![t.value, t.sub, t.note, t.prefix].some(x => /undefined|NaN/.test(String(x ?? ''))), `${c.token.symbol}: tile ${t.key}`);
+  }
+});
+
+test('grid order (A5): proven, likely, proven tie, likely tie, signal, no group, not a crash, inconclusive; the featured case is no tie while another case is there', () => {
+  const v = (level, label, crashed = true, generatedAt = '2026-12-01T00:00:00Z') => ({ verdict: { level, label, crashed }, generatedAt });
+  const list = [
+    v('signal', 'Crash with a burst of selling; no link found among its 15 sellers (funding found for none of the 15)'),
+    v('proven', 'The dev and 2 other wallets are one operator; none of them sold in the crash'),
+    v('none', 'No coordinated group found in the wallets checked', false),
+    v('likely', 'Likely one operator: the dev and 14 other wallets; 2 of them sold in the crash'),
+    v('inconclusive', 'Too many wallet traces failed'),
+    v('likely', 'Likely one operator: the dev and 8 other wallets; no fall after the peak met the crash rules, so none of them counts as a crash seller'),
+    v('none', 'Crash without a burst of selling; no coordinated group found in the wallets checked'),
+    v('proven', 'Coordinated rug: the dev and 5 other wallets are one operator, and 4 of them sold in the crash'),
+  ];
+  const sorted = L.sortCases(list);
+  assert.deepEqual(sorted.map(L.caseBucket), [0, 1, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(sorted.map(x => L.stampInfo(x).text), ['PROVEN', 'LIKELY', 'PROVEN TIE', 'LIKELY TIE', 'SIGNAL', 'NO GROUP', 'NOT A CRASH', 'INCONCLUSIVE']);
+  assert.equal(list[0].verdict.level, 'signal', 'the list itself is not changed');
+  const newest = L.sortCases([v('proven', 'One operator controlled many wallets', true, '2026-12-01'), v('proven', 'One operator controlled 5 wallets that held 14.8% of the supply at launch', true, '2026-12-05')]);
+  assert.equal(newest[0].generatedAt, '2026-12-05', 'newest first in a bucket');
+  // the featured case: never a tie while a case without the tie stamp is there, "all of them" counted
+  const all = { mint: 'ALL', ...v('likely', 'Likely one operator behind 6 wallets, all of which sold in the crash') };
+  const some = { mint: 'SOME', ...v('likely', 'Likely one operator: the dev and 70 other wallets; 4 of them sold in the crash') };
+  assert.equal(L.crashSellersOf(all), 6);
+  assert.equal(L.pickFeatured([some, all]).mint, 'ALL');
+  assert.equal(L.pickFeatured([{ ...all, mint: 'ALL3', verdict: { ...all.verdict, label: 'Likely one operator behind 3 wallets, all of which sold in the crash' } }, some]).mint, 'SOME');
+  const tie = { mint: 'TIE', ...v('proven', 'The dev and 2 other wallets are one operator; none of them sold in the crash') };
+  const signal = { mint: 'SIG', ...list[0] };
+  assert.equal(L.pickFeatured([tie, signal]).mint, 'SIG');
+  assert.equal(L.pickFeatured([tie, { mint: 'NC', ...list[2] }]).mint, 'TIE', 'a case that did not crash is not featured while one crashed');
+  assert.equal(L.pickFeatured([]), null);
+  // the saved cases: a tie is never featured while a case without the tie stamp crashed
+  const saved = allCases().map(c => ({ mint: c.mint, verdict: c.verdict, generatedAt: c.generatedAt }));
+  const f = L.pickFeatured(saved);
+  if (saved.some(c => c.verdict.crashed !== false && L.stampVariant(c) !== 'tie')) assert.notEqual(L.stampVariant(f), 'tie');
+  // the server sends the list in this order and app.js sorts it again (the static demo builds its own list)
+  assert.match(fs.readFileSync(path.join(root, 'src', 'server.mjs'), 'utf8'), /sortCases\(/);
+  assert.match(fs.readFileSync(path.join(root, 'public', 'app.js'), 'utf8'), /L\.sortCases\(list\)/);
+});
+
+test('stamp help (A6): SIGNAL and NO GROUP say which tied group would have set the level', () => {
+  assert.equal(L.STAMP_HELP.signal, 'Signal: a lasting burst of selling after the peak with no tied group behind it (none includes the dev, had 3 or more crash sellers or held 10% or more of the supply at launch).');
+  assert.equal(L.STAMP_HELP.none, 'No group: among the wallets traced, no tied group includes the dev, had 3 or more crash sellers or held 10% or more of the supply at launch.');
+  assert.equal(L.stampInfo({ verdict: { level: 'signal', label: 'Crash with a burst of selling', crashed: true } }).help, L.STAMP_HELP.signal);
+});
+
+test('coverage notes (B6, C9): an earlier crash, no counted fall, untraced selling, funding not found, oversold sellers, cross-token bundles', () => {
+  const fx = contract();
+  assert.equal(L.earlierCrashNote(fx.NOFALL), 'An earlier fall of 88.4% (closes from $82.4k at 07:08 to $9.6k at 07:12 UTC on Dec 5, after bursts of 124.84 and 131.51 SOL at 07:06:37 and 07:06:44) came before the highest close at 07:18 UTC and is not counted as the crash.');
+  assert.equal(L.noCrashEvent(fx.NOFALL), true);
+  assert.equal(L.noCrashEventNote(fx.NOFALL), null, 'a tie says it in its own line');
+  // the headline already says no fall met the crash rules (clause b): the tie line gives the steepest fall
+  assert.equal(L.tieNote(fx.NOFALL), 'Likely tie: funding patterns or weaker on-chain ties link these wallets; the steepest one-minute fall after the peak was 27.3%, under the 30% the crash rules need, so the stamp says who controls them, not who caused the fall.');
+  const olderLabel = { ...fx.NOFALL, verdict: { ...fx.NOFALL.verdict, label: 'Likely one operator: the dev and 1 other wallet' } };
+  assert.equal(L.tieNote(olderLabel), 'Likely tie: funding patterns or weaker on-chain ties link these wallets, but no fall after the peak met the crash rules (the steepest one-minute fall after it was 27.3%), so none of them counts as a crash seller and the stamp says who controls them, not who caused the fall.');
+  const plain = { ...fx.NOFALL, verdict: { level: 'none', label: 'Crash without a burst of selling; none of the 2 groups of tied wallets is tied to the dev or the crash', crashed: true } };
+  assert.equal(L.noCrashEventNote(plain), 'No fall after the peak met the crash rules (the steepest one-minute fall after it was 27.3%), so no wallet counts as a crash seller.');
+  assert.equal(L.noCrashEvent(fx.EXIT), false);
+  const sig = fx.SIG;
+  assert.deepEqual(L.untracedBurstNotes(sig), [`Wallets that were not traced sold 9.61 of the 35.67 SOL in the burst of selling at Dec 3 14:20:00 UTC (26.9%); the biggest of them: ${sig.dataQuality.untracedBursts[0].topUntraced.w} (4.2 SOL). The crash seller counts cannot speak for them.`]);
+  assert.equal(L.fundingFoundNote(sig), 'Funding found for 2 of the 15 sellers in that burst: 9 had no funding in the 30 transactions read before their first buy (older funding, or funded in a stablecoin); 4 were not traced.');
+  const [o1, o2] = sig.oversold;
+  // the feed's buys, not "bought": a swap the feed did not book to the wallet is not a buy it missed
+  const feed = 'more than the trade feed booked to it as buys in this window';
+  const noTransfer = 'no plain transfer of this token to it was found in the transactions read, so the extra tokens may come from buys the trade feed did not book to it.';
+  assert.deepEqual(L.oversoldNotes(sig), [
+    `${o1.addr} sold 3.25% of the supply ${feed}; ${noTransfer}`,
+    `${o2.addr} sold 1.95% of the supply ${feed}; it received tokens in a plain transfer from launch buyer ${o2.source.from} (transfer ${o2.source.sig}).`]);
+  assert.deepEqual(L.oversoldNotes({ oversold: [{ ...o1, source: { kind: 'group', from: o2.source.from, sig: null } }] }), [`${o1.addr} sold 3.25% of the supply ${feed}; it received tokens in a plain transfer from ${o2.source.from}, a wallet of a tied group.`]);
+  assert.deepEqual(L.oversoldNotes({ oversold: [{ ...o1, source: { kind: 'launch_buyer', from: null, sig: null } }] }), [`${o1.addr} sold 3.25% of the supply ${feed}; ${noTransfer}`], 'no sender, no claim');
+  // a sender of a kind the UI does not know is still named (the FAIL case), and no note says "unexplained"
+  assert.deepEqual(L.oversoldNotes({ oversold: [{ ...o1, source: { kind: 'other', from: o2.source.from, sig: o2.source.sig } }] }), [`${o1.addr} sold 3.25% of the supply ${feed}; it received tokens in a plain transfer from ${o2.source.from} (transfer ${o2.source.sig}).`]);
+  for (const c of [...Object.values(fx), ...allCases()]) for (const n of L.oversoldNotes(c)) assert.ok(!/unexplained/.test(n), n);
+  assert.equal(L.bundleCrossText(sig.bundles[0]), `This bundle also traded another token, ${sig.bundles[0].otherMint}.`);
+  assert.equal(L.bundleCrossText(fx.QCX.bundles[0]), `This bundle also held the create of another token, ${fx.QCX.bundles[0].createOf}.`);
+  assert.equal(L.bundleCrossText({ crossToken: false }), null);
+  // every note keeps full addresses and signatures, and an older file shows none of the notes it has no field for
+  for (const c of [...Object.values(fx), ...allCases(), ...v1Cases()]) {
+    const notes = L.derivedNotes(c);
+    for (const n of notes) {
+      assert.ok(!/undefined|NaN|\bnull\b|\[object/.test(n), `${c.token.symbol}: ${n}`);
+      assert.ok(!/[\u2013\u2014]|-{2}/.test(n), `${c.token.symbol}: a dash in ${n}`);
+      assert.ok(!/\.\.\.|\u2026/.test(n), `${c.token.symbol}: a shortened value in ${n}`);
+    }
+    if (!c.market.earlierCrash) assert.equal(L.earlierCrashNote(c), null);
+    if (!(c.dataQuality && c.dataQuality.untracedBursts)) assert.deepEqual(L.untracedBurstNotes(c), []);
+    if (!c.oversold) assert.deepEqual(L.oversoldNotes(c), []);
+    if (!c.feeRecipient) assert.equal(L.feeRecipientLine(c), null);
+    if (!c.devTake) assert.equal(L.devTakeInfo(c), null);
+    if (!(c.groups || []).some(g => g.prePeak)) assert.equal(L.prePeakNote(c), null);
+  }
+});
+
+test('recurring wallets (B4): the dev or 2 or more group wallets in another case, never a tie', () => {
+  const fx = contract();
+  const entries = Object.values(fx).map(L.recurringEntry);
+  const of = sym => L.recurringFor(L.recurringEntry(fx[sym]), entries);
+  const repa = of('REPA');
+  assert.deepEqual(repa.dev.map(x => x.symbol), ['REPB']);
+  assert.deepEqual(repa.groups.map(x => [x.symbol, x.group, x.wallets.length, x.theirGroups]), [['REPB', 'G1', 3, ['G1']]], 'the dev is counted as the dev, not as a shared wallet');
+  assert.deepEqual(L.recurringChips(repa).map(x => x.text), ['also the dev of REPB', '3 wallets of group G1 are also in group G1 of REPB']);
+  assert.ok(L.recurringChips(repa).every(x => x.mint === fx.REPB.mint));
+  // EXIT's dev is a member of NOFALL's group G2; NOFALL shares 1 wallet with EXIT, below the 2 a chip needs
+  assert.deepEqual(L.recurringChips(of('EXIT')).map(x => x.text), ['the dev wallet is grouped in NOFALL (group G2)']);
+  assert.deepEqual(L.recurringChips(of('NOFALL')), []);
+  // SIG's group G3 holds 1 wallet of REPA's group: no chip either way
+  assert.deepEqual(L.recurringChips(of('SIG')), []);
+  assert.equal(L.RECURRING_NOTE, 'Recurring wallets are not an on-chain tie.');
+  assert.equal(L.recurringEntry(null), null);
+  assert.deepEqual(L.recurringFor(null, entries), { dev: [], devGrouped: [], groups: [] });
+  // the saved cases: MURTIN and IR share the dev and 4 group wallets (when both are in the cases folder)
+  const saved = savedCases();
+  const se = saved.map(L.recurringEntry);
+  const murtin = saved.find(c => c.mint === 'AY4YmeRncieZCeBnUXxDm4CgL5hp5vKtZ6RzDZNAmanX');
+  const ir = saved.find(c => c.mint === 'FgW5h66fLCs9zEpga3FGt5Tb6ZeSDRbbJyLH6xhrijNE');
+  if (murtin && ir) {
+    const rec = L.recurringFor(L.recurringEntry(murtin), se);
+    assert.deepEqual(rec.dev.map(x => x.mint), [ir.mint]);
+    const shared = rec.groups.find(x => x.mint === ir.mint);
+    assert.deepEqual(shared.wallets.slice().sort(), ['6tDt8TLFoSjVruNF6qHva6MjeWrCtqdYQpXWfPAKxALd', 'AbNUHfB92PL4QtNYCLBoLGaaC6N2Uee3NQo3um2Z53Lx', 'BatoJyE6rC6SZ3bsYTNep1S8Vyv2y8UFVuv8cr7NJuAw', 'E99cVNQPHiffzMTUxEaCA7zN5Wu5CS6HN5F6FixfG2yv']);
+    assert.ok(L.recurringChips(rec).some(x => x.text === 'also the dev of IR'));
+    assert.equal(murtin.dev.addr, 'bwamJzztZsepfkteWRChggmXuiiCQvpLqPietdNfSXa');
+  }
+  // a chip never changes a stamp
+  for (const c of saved) assert.equal(L.stampInfo(c).text, L.stampInfo({ ...c, recurring: L.recurringFor(L.recurringEntry(c), se) }).text);
+});
+
+test('page wiring of the UI batch: the case header, the side summary, the coverage block and the derived chips', () => {
+  const app = fs.readFileSync(path.join(root, 'public', 'app.js'), 'utf8').replace(/\r\n/g, '\n');
+  const body = name => { const i = app.indexOf(`function ${name}(`), j = app.indexOf('\n}\n', i); assert.ok(i >= 0 && j > i, `${name} is missing`); return app.slice(i, j); };
+  assert.match(body('caseHeader'), /L\.prePeakNote\(c\)/);
+  assert.match(body('caseHeader'), /L\.earlierCrashNote\(c\)/);
+  assert.match(body('caseHeader'), /L\.noCrashEventNote\(c\)/);
+  assert.match(body('caseHeader'), /sideSummary\(c\)/);
+  assert.match(body('caseHeader'), /coverageBlock\(c\)/);
+  assert.match(body('caseHeader'), /L\.withGroupNets\(d\.text, L\.sideGroupNets\(c\)\)/);
+  assert.match(body('sideSummary'), /L\.sideGroupRows\(c\)/);
+  assert.match(body('coverageBlock'), /L\.untracedBurstNotes\(c\)/);
+  assert.match(body('coverageBlock'), /L\.fundingFoundNote\(c\)/);
+  assert.match(body('coverageBlock'), /L\.oversoldSplit\(c\)/);
+  assert.match(body('caseHeader'), /L\.shareNote\(c\)/);
+  assert.match(body('caseHeader'), /L\.sideGroupLine\(L\.topEarner\(c\)\)/);
+  assert.match(body('sideSummary'), /L\.verdictGroupRow\(c\)/);
+  assert.match(body('sideSummary'), /L\.sideRowText\(r\)/);
+  assert.match(body('loadDerived'), /\/api\/cases\/\$\{c\.mint\}\/derived/);
+  assert.match(body('loadDerived'), /L\.recurringChips\(/);
+  assert.match(body('loadDerived'), /L\.RECURRING_NOTE/);
+  assert.match(body('findingCard'), /L\.withGroupNets\(f\.text/);
+  assert.match(body('renderCase'), /loadDerived\(c, tk\)/);
+  // no table or heading of the batch calls a group an insider
+  assert.ok(!/insider/i.test(body('sideSummary')) && !/insider/i.test(body('coverageBlock')));
+});
+
+test('the case header says the pre-peak exit once; funnels, a mixed dev take and an oversold sender from a group', () => {
+  const fx = contract();
+  const exit = fx.EXIT;
+  // the label holds clause a) and the case file the numbers: the header keeps the numbers, not the clause
+  // the count clause names its groups and their share of all crash selling
+  assert.deepEqual(L.headerDetails(exit), [{ lead: null, text: '2 other groups of tied wallets had 3 or more crash sellers each: G2 and G3, together 17.3% of all crash selling.' }]);
+  assert.equal(L.verdictDetails(exit.verdict.label).length, 2);
+  // without the numbers (an older case file), the clause stays as a detail line
+  const bare = { ...exit, groups: exit.groups.map(({ prePeak, ...x }) => x) };
+  assert.deepEqual(L.headerDetails(bare), [
+    { lead: null, text: "The group's 3 wallets had all sold out before the peak, for a net 72.89 SOL on their trades." },
+    { lead: null, text: '2 other groups of tied wallets had 3 or more crash sellers each: G2 and G3, together 17.3% of all crash selling.' }]);
+  assert.deepEqual(L.headerDetails({}), []);
+  // B3: group wallets counted as crash sellers through a token funnel, one line per receiving wallet
+  const [a, b, d] = exit.groups[1].members;
+  const sig = exit.groups[0].prePeak.lastSellSig;
+  const fun = { ...exit, groups: exit.groups.map(x => (x.id === 'G2' ? { ...x, funnel: [{ from: a, to: d, tokens: 2134024, sol: 3.86, sig }, { from: b, to: d, tokens: 1000, sol: 0.12, sig: null }] } : x)) };
+  // the senders are counted (not the seller), and each signature is marked as the transfer
+  assert.deepEqual(L.funnelLines(fun), [`In group G2, 2 wallets sent tokens that ${d} sold in the crash: ${a} sent 2,134,024 tokens (transfer ${sig}), worth 3.86 SOL at that sale; ${b} sent 1,000 tokens, worth 0.12 SOL at that sale.`]);
+  // one transfer for every sender: its signature once, after the lead
+  const one = { ...exit, groups: exit.groups.map(x => (x.id === 'G2' ? { ...x, funnel: [{ from: a, to: d, tokens: 2134024, sol: 3.86, sig }, { from: b, to: d, tokens: 1000, sol: 0.12, sig }] } : x)) };
+  assert.deepEqual(L.funnelLines(one), [`In group G2, 2 wallets sent tokens that ${d} sold in the crash, in one transaction (transfer ${sig}): ${a} sent 2,134,024 tokens, worth 3.86 SOL at that sale; ${b} sent 1,000 tokens, worth 0.12 SOL at that sale.`]);
+  assert.ok(L.derivedNotes(fun).includes(L.funnelLines(fun)[0]));
+  assert.deepEqual(L.funnelLines(exit), [], 'no funnel, no line');
+  // a dev take whose read was cut short and whose claims can hold other tokens' fees reads "about"
+  const sigCase = fx.SIG;
+  assert.equal(L.devTakeInfo({ ...sigCase, devTake: { ...sigCase.devTake, bound: 'at least', mixed: true } }).bound, 'about');
+  assert.equal(L.takeBound({ ...exit, devTake: { ...exit.devTake, bound: 'at least', mixed: true } }).word, 'about');
+  // C9: a sender in a tied group is named with its group
+  const over = { ...sigCase, oversold: [{ addr: a, pctSupply: 0.8, sold: 9, bought: 1, source: { kind: 'group', from: b, sig, group: 'G2' } }] };
+  assert.deepEqual(L.oversoldNotes(over), [`${a} sold 0.8% of the supply more than the trade feed booked to it as buys in this window; it received tokens in a plain transfer from ${b} (transfer ${sig}), a wallet of group G2.`]);
+  // a seller whose tokens came from its own group is explained: folded under one summary line
+  const ownGroup = { ...over, wallets: { ...over.wallets, [a]: { ...(over.wallets[a] || {}), group: 'G2' } } };
+  const split = L.oversoldSplit(ownGroup);
+  assert.deepEqual(split.grouped, L.oversoldNotes(over));
+  assert.deepEqual(split.other, []);
+  assert.equal(split.summary, '1 seller sold more than the trade feed booked to it as buys, with tokens sent by a wallet of its own group (G2).');
+  assert.equal(L.oversoldSplit(over).summary, null, "a seller outside the sender's group stays a plain line");
+  const app = fs.readFileSync(path.join(root, 'public', 'app.js'), 'utf8');
+  assert.match(app, /L\.headerDetails\(c\)\.map/);
+  assert.match(app, /L\.funnelLines\(c\)/);
+});
+
+test('review fixes of the UI track: fee recipient, count clauses, same-moment groups, the verdict row, the top earner, share and tie notes, order and chips', () => {
+  const fx = contract();
+  const exit = fx.EXIT;
+  // a wallet is on the ed25519 curve; a program derived address is not, so no private key signs for it
+  for (const a of ['29yFzeBZgxf5zqrAkKXwgZtQehRf4pL8WbV2nRJikbw8', 'EK1cX3cPExvYTNkUommoZyZLaJ4zFJ7HiQJpkH2YrN4e', 'HckQ93Xqjjo8mwt5pNPWvyCTZXQZ858rvzmm7ZRrZg9t', '11111111111111111111111111111111']) assert.equal(L.isOnCurve(a), true, a);
+  for (const a of ['Ds6tXMhrWG85e2Ynkkj2NT1an9KEhE13V1PeVMv93ApS', '9CXbokvj9vH2uir4veJfEL9FXRYhvhp7jaor76N111Zp', '2Nt9j33RrSiCoRMkvHhNuXJhYDNBuJNzT2ptvspsdaWT', '8a7cWpf4sjP5tvHA73yxVATxrVk7bEYTpKorcoEwdruK', '6cFKnbtUtKPNqDkqRdvWZ1BikZv19v94yqCZP7EBzenJ']) assert.equal(L.isOnCurve(a), false, a);
+  assert.equal(L.isOnCurve('not an address'), null);
+  assert.equal(L.isOnCurve(null), null);
+  // a fee recipient: what the claims paid to it, a program account said to be one, never "claimed"
+  const pdaCase = { ...exit, feeRecipient: { addr: 'Ds6tXMhrWG85e2Ynkkj2NT1an9KEhE13V1PeVMv93ApS', sol: 12.5, claims: 4, complete: true, tied: false } };
+  assert.equal(L.feeRecipientLine(pdaCase), 'Creator fee claims also paid 12.5 SOL in 4 claims to the fee recipient Ds6tXMhrWG85e2Ynkkj2NT1an9KEhE13V1PeVMv93ApS, a program account, not a wallet (no private key signs for it); one claim can include the fees of other tokens. No tie to these wallets was found on chain, so it is in no take.');
+  const walletCase = { ...exit, feeRecipient: { ...pdaCase.feeRecipient, addr: '29yFzeBZgxf5zqrAkKXwgZtQehRf4pL8WbV2nRJikbw8' } };
+  assert.ok(!/program account/.test(L.feeRecipientLine(walletCase)));
+  for (const c of [pdaCase, walletCase, fx.EXIT, fx.QCX]) assert.ok(!/\bclaimed\b|Not counted/.test(L.feeRecipientLine(c)));
+  assert.equal(L.eventLabel('Fee recipient claimed 10.46 SOL of creator fees'), 'A creator fee claim paid 10.46 SOL to the fee recipient');
+  assert.equal(L.eventLabel('Dev claimed 2.1 SOL of creator fees'), 'Dev claimed 2.1 SOL of creator fees');
+  // count clauses get their groups named only when the case file's groups agree with the count
+  const others = L.otherCrashGroups(exit);
+  assert.deepEqual(others.map(g => [g.id, g.crashSellers, g.crashShareAllPct]), [['G2', 4, 13.2], ['G3', 3, 4.1]]);
+  const many = '2 other groups of tied wallets had 3 or more crash sellers each';
+  const one = 'another group of tied wallets had 4 crash sellers';
+  assert.deepEqual(L.countClauseGroups(many, others).map(g => g.id), ['G2', 'G3']);
+  assert.equal(L.countClauseGroups('3 other groups of tied wallets had 3 or more crash sellers each', others), null, 'a count that disagrees names no group');
+  assert.equal(L.countClauseGroups(one, others), null);
+  const g2 = [{ ...others[0], funnelSellers: 2, sameMoment: true }];
+  assert.deepEqual(L.countClauseGroups(one, g2), g2);
+  assert.equal(L.countClauseGroups('another group of tied wallets had 5 crash sellers', g2), null);
+  assert.equal(L.countClauseText(one, g2), `Another group of tied wallets had 4 crash sellers: G2, a proven group of 4 wallets, with 13.2% of all crash selling; 2 of its 4 crash sellers count only through tokens they sent to a wallet of the group that sold them in the crash; it is ${L.SAME_MOMENT_TEXT}.`);
+  assert.equal(L.countClauseText(one, [{ ...g2[0], funnelSellers: 1, sameMoment: false }]), 'Another group of tied wallets had 4 crash sellers: G2, a proven group of 4 wallets, with 13.2% of all crash selling; one of its 4 crash sellers counts only through tokens it sent to a wallet of the group that sold them in the crash.');
+  assert.equal(L.countClauseShort(one, g2), 'Another group of tied wallets had 4 crash sellers (G2, 13.2% of all crash selling, tied only by same-moment Jito bundles).');
+  const two = [others[0], { ...others[1], funnelSellers: 3, sameMoment: true }];
+  assert.equal(L.countClauseText(many, two), `2 other groups of tied wallets had 3 or more crash sellers each: G2 and G3, together 17.3% of all crash selling; 3 of their crash sellers count only through tokens sent to a wallet of their group that sold them in the crash; G3 is ${L.SAME_MOMENT_TEXT}.`);
+  assert.equal(L.countClauseShort(many, two), '2 other groups of tied wallets had 3 or more crash sellers each (G2 and G3, together 17.3% of all crash selling; G3 tied only by same-moment Jito bundles).');
+  // the card leaves out a count clause whose one group is the group its side line names; the header keeps it
+  const label1 = `${L.labelClauses(exit.verdict.label).slice(0, 3).join('; ')}; ${one}`;
+  const oneOther = { ...exit, verdict: { ...exit.verdict, label: label1 }, groups: exit.groups.map(g => (g.id === 'G3' ? { ...g, crashSellers: 2 } : g)) };
+  assert.ok(!L.cardNotes(oneOther).some(n => /^Another group of tied wallets/.test(n)));
+  assert.ok(L.cardNotes(oneOther).some(n => /^Group G2 \(proven, 4 wallets/.test(n)));
+  assert.equal(L.headerDetails(oneOther).at(-1).text, 'Another group of tied wallets had 4 crash sellers: G2, a proven group of 4 wallets, with 13.2% of all crash selling.');
+  // a group tied only by downgraded Jito bundles: same moment only, said where the group is named
+  const g2full = exit.groups.find(g => g.id === 'G2');
+  const [a, b] = g2full.members;
+  const busy = { kind: 'bundle', level: 'likely', a, b, note: `In one Jito bundle. But ${b} was a very busy address at that moment (1,200 transactions in 1 h): a bundling service or a bot can put other people's transactions into one bundle, so the bundle shows only that these transactions were sent at the same moment.` };
+  const withLinks = links => ({ ...exit, links });
+  assert.equal(L.sameMomentOnly(withLinks([busy]), g2full), true);
+  assert.equal(L.sameMomentOnly(withLinks([{ kind: 'bundle', level: 'likely', a, b, sameMoment: true }]), g2full), true, 'the engine flag');
+  assert.equal(L.sameMomentOnly(withLinks([busy, { kind: 'funding', level: 'proven', a, b, note: 'funded' }]), g2full), false);
+  assert.equal(L.sameMomentOnly(withLinks([{ ...busy, note: 'In one Jito bundle.' }]), g2full), false);
+  assert.equal(L.sameMomentOnly(withLinks([{ ...busy, level: 'proven' }]), g2full), false);
+  assert.equal(L.sameMomentOnly(withLinks([]), g2full), false, 'no link, no claim');
+  assert.equal(L.sameMomentOnly(withLinks([busy]), { ...g2full, sources: [b] }), false, 'a group with a funder is not tied only by bundles');
+  const sm = withLinks([busy]);
+  assert.equal(L.sideGroupRows(sm)[0].sameMoment, true);
+  assert.match(L.sideGroupLine(L.sideGroupRows(sm)[0]), /^Group G2 \(proven, 4 wallets, not tied to the dev on chain, tied only by same-moment Jito bundles\) /);
+  assert.equal(L.otherCrashGroups(sm)[0].sameMoment, true);
+  // the verdict's own group as a row of the side table, and every row in one line for a phone
+  assert.equal(L.sideRowText(L.verdictGroupRow(exit)), "G1 proven, 3 wallets, the verdict's group, includes the dev: 0% of all crash selling, held 25.1% of the supply at launch, net +72.89 SOL on its SOL trades.");
+  assert.deepEqual(L.sideGroupRows(exit).map(L.sideRowText), [
+    'G2 proven, 4 wallets: 13.2% of all crash selling, 52% of one 30.03 SOL burst, held 0% of the supply at launch, net -8.59 SOL on its SOL trades.',
+    'G4 proven, 2 wallets: 0% of all crash selling, held 15.6% of the supply at launch, net +7.27 SOL on its SOL trades.']);
+  assert.equal(L.verdictGroupRow({}), null);
+  // the group that made more than the verdict's group is named on the card too, from a list item as well
+  const rich = { ...exit, groups: exit.groups.map(x => (x.id === 'G4' ? { ...x, trading: { ...x.trading, netSol: 80, peakEarlyPct: 0 } } : x)) };
+  assert.equal(L.topEarner(exit), null);
+  assert.equal(L.topEarner(rich).id, 'G4');
+  assert.ok(L.cardNotes(rich).includes(L.sideGroupLine(L.topEarner(rich))));
+  assert.deepEqual(L.cardNotes({ verdict: rich.verdict, facts: L.listFacts(rich) }), L.cardNotes(rich), 'a list item reads the same lines');
+  // why a red stamp whose dev group had 2 crash sellers is not a tie
+  assert.equal(L.shareNote(fx.QCX), 'The 2 wallets of the group that sold in the crash made 32.1% of the selling in the 40 SOL one-minute fall at Dec 2 20:12 UTC; with the dev in the group, 10% or more of the selling in one fall is enough, so the stamp is not a tie.');
+  for (const k of ['NOFALL', 'EXIT', 'REPA', 'SIG', 'REPB']) assert.equal(L.shareNote(fx[k]), null, k);
+  // a tie whose whole group sold out before the peak says that is why none of it sold in the crash
+  assert.equal(L.tieNote(exit), 'Proven tie: transactions tie these wallets to each other; all 3 had sold out before the peak, so none of them sold in the crash, and the stamp says who controls them, not who caused the fall.');
+  // a bracket that already holds a net gets no second one
+  assert.equal(L.withGroupNets('group G2 (likely, net +1 SOL)', { G2: -8.59 }), 'group G2 (likely, net +1 SOL)');
+  // grid order inside a stamp: the verdict group that made the most first, then the first investigation
+  const item = (mint, take, when) => ({ mint, verdict: exit.verdict, facts: { take }, investigatedAt: when });
+  assert.deepEqual(L.sortCases([item('A', 10, '2026-12-03'), item('B', 50, '2026-12-01'), item('C', null, '2026-12-04'), item('D', 10, '2026-12-05')]).map(x => x.mint), ['B', 'D', 'A', 'C']);
+  assert.equal(L.caseMoney({ facts: { prePeak: { netSol: 72.89 }, take: 73.57 } }), 73.57);
+  assert.equal(L.caseMoney(exit), 73.57);
+  assert.equal(L.caseMoney({}), null);
+  const rerun = { mint: 'R', verdict: exit.verdict, generatedAt: '2026-12-06T00:00:00Z', usage: { firstRun: { generatedAt: '2026-12-01T00:00:00Z' } } };
+  const fresh = { mint: 'F', verdict: exit.verdict, generatedAt: '2026-12-03T00:00:00Z' };
+  assert.deepEqual(L.sortCases([rerun, fresh]).map(x => x.mint), ['F', 'R'], 'a re-run does not make a case new');
+  // a dev take under 1 SOL either way gets no tile
+  const sig = fx.SIG;
+  assert.ok(L.headlineTiles(sig).some(t => t.key === 'devtake'));
+  assert.ok(!L.headlineTiles({ ...sig, devTake: { ...sig.devTake, total: 0.4 } }).some(t => t.key === 'devtake'));
+  assert.ok(!L.headlineTiles({ ...sig, devTake: { ...sig.devTake, total: -0.99 } }).some(t => t.key === 'devtake'));
+  // a recurring chip names the other case's group
+  assert.equal(L.theirGroupText({ symbol: 'MOOSUZY', theirGroups: ['G3'] }), 'in group G3 of MOOSUZY');
+  assert.equal(L.theirGroupText({ symbol: 'MOOSUZY', theirGroups: ['G3', 'G5'] }), 'in groups G3 and G5 of MOOSUZY');
+  assert.equal(L.theirGroupText({ symbol: 'MOOSUZY' }), 'grouped in MOOSUZY');
+  // the new lines keep the house rules: no dash, and no blame word for a group
+  const lines = [L.feeRecipientLine(pdaCase), L.countClauseText(many, two), L.countClauseShort(many, two), L.countClauseText(one, g2), L.shareNote(fx.QCX), L.tieNote(exit), L.tieNote(fx.NOFALL),
+    ...L.sideGroupRows(rich).map(L.sideRowText), L.sideRowText(L.verdictGroupRow(exit)), L.sideGroupLine(L.topEarner(rich)), L.SAME_MOMENT_TEXT];
+  for (const n of lines) {
+    assert.ok(typeof n === 'string' && !/undefined|NaN|\bnull\b/.test(n), String(n));
+    assert.ok(!/[\u2013\u2014]|-{2}/.test(n), n);
+    assert.ok(!/\b(insider|rug|dump)/i.test(n), n);
+  }
 });

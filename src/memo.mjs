@@ -499,7 +499,8 @@ function windowSentence(w) {
 // For coverage, the link findings (link_*) form one family and the dump and cliff findings another.
 const familyOf = id => (/^link_/.test(id) ? 'links' : /^(?:dump|cliff)_/.test(id) ? 'selling' : id);
 // A dump or cliff that is the crash: at or after the peak, and not bought back.
-const isCrash = f => f.numbers?.afterPeak !== false && f.numbers?.boughtBack !== true;
+// A minute after the crash (crashEvent false: under the cliff floor) is not the crash either.
+const isCrash = f => f.numbers?.afterPeak !== false && f.numbers?.boughtBack !== true && f.numbers?.crashEvent !== false;
 const notTheCrash = f => familyOf(f.id) === 'selling' && !isCrash(f);
 
 // Checks memo sentences against the fact sheet. Every rule is per sentence, against the findings that
@@ -1064,7 +1065,9 @@ function templateCandidates(facts) {
   // crashSellerWallets when the engine leaves it out (it does when the dev is in the group, or none sold)
   const k = og?.numbers?.crashSellerWallets;
   const soldOwn = findIn(og, /^\d[\d,]* wallets? of the group sold in the crash\.$/);
-  const crashRole = !crashed || !og ? null : soldOwn || (!Number.isFinite(k) || !Number.isFinite(n) ? null
+  // a crash in which no fall after the peak met the crash rules: the engine's own sentence says so
+  const noEvent = findIn(og, /^No fall after the peak met the crash rules, so none of the \d[\d,]* wallets of the group counts as a crash seller\.$/);
+  const crashRole = !crashed || !og ? null : soldOwn || noEvent || (!Number.isFinite(k) || !Number.isFinite(n) ? null
     : k === 0 ? `None of the ${fmtN(n)} wallets of the group sold in the crash.` : `${fmtN(k)} wallet${k === 1 ? '' : 's'} of the group sold in the crash.`);
 
   if (strong) {
@@ -1105,6 +1108,19 @@ function templateCandidates(facts) {
       if (devIs && devBelongs && !payerInGroup) add(LEAD, 1, plain(devLead), [...headCites, devF.id], true, 0, [{ text: plain(joined(head, devIs)), cites: headCites }]);
       else add(LEAD, 1, plain(joined(head, devIs)), headCites, true, 0, [{ text: plain(joined(head)), cites: headCites }]);
       if (crashRole) add(LEAD, 2, crashRole, [og.id], true);
+      // the group's wallets that had sold out before the peak, with their net on their trades
+      const pp = byId.get('pre_peak_exit') || null;
+      if (pp) {
+        const s0 = plain(sentencesOf(pp)[0]);
+        const m = s0.match(/^(.+?) had sold out before the peak \(at (.+?)\), for a net (-?[\d,]+(?:\.\d+)?) SOL on (its|their) trades of this token in the window\.$/);
+        // all of the group's wallets sold out and the group's own net follows (pnl): the net is said once
+        const all = m && /^(?:All \d[\d,]* wallets|The 2 wallets) of group\b/.test(m[1]);
+        const text = all && pnl ? `${m[1]} had sold out before the peak (at ${m[2]}).` : s0;
+        // a shorter version, used when the memo is too long, made of the finding's own words: no time, no
+        // "of this token in the window"
+        const short = m ? `${m[1]} had sold out before the peak${all && pnl ? '' : `, for a net ${m[3]} SOL on ${m[4]} trades`}.` : null;
+        add(LEAD, 2.5, text, [pp.id], true, 0, [], short);
+      }
       if (funders) add(HOW, 1.5, funders, [og.id, G.labelFrom], false, 7);
     } else if (leadBy) add(LEAD, 1, firstAlone(leadBy), [leadBy.id], true);
     if (pnl) add(LEAD, 3, plain(sentencesOf(pnl)[0]), [pnl.id], true);
@@ -1225,8 +1241,8 @@ function templateCandidates(facts) {
   // creator fees: the dev's own, with the finding's caveat that one claim can hold other tokens' fees.
   // Under a proven or likely verdict only when the dev is one of the group, and when the group's result
   // already counts them, only when the first claim came within minutes of the dump. Under a weak verdict
-  // the fee share or recipient takes its place when it received more, unless that claim came right after the dump.
-  const nearDump = f => { const m = String(f?.text || '').match(/, (\d+(?:\.\d+)?) (s|min) after the dump\b/); return Boolean(m && (m[2] === 's' || +m[1] <= 10)); };
+  // the fee share or recipient takes its place when it received more, unless that claim came right after the crash.
+  const nearDump = f => { const m = String(f?.text || '').match(/, (\d+(?:\.\d+)?) (s|min) after the (?:dump|crash)\b/); return Boolean(m && (m[2] === 's' || +m[1] <= 10)); };
   const counted = /\bof creator fees\b/.test(pnl?.text || '');
   const payee = share || recipient;
   const payeeBigger = Boolean(payee && (payee.numbers?.sol ?? 0) > (fees?.numbers?.sol ?? 0));
@@ -1240,7 +1256,8 @@ function templateCandidates(facts) {
     const shareholder = named1?.match(rx('\\bnamed (ADDR) to receive\\b'))?.[1];
     const paid = shareholder && /^It received\b/.test(paid1 || '') ? paid1.replace(/^It\b/, shareholder) : paid1;
     if (share) add(MONEY, 5.5, plain(joined(named1, paid)), [share.id], needed(share), strong ? 7 : 5, [{ text: plain(joined(named1, paid1)), cites: [share.id] }]);
-    else if (recipient && (!fees || (recipient.numbers?.sol ?? 0) > (fees.numbers?.sol ?? 0))) add(MONEY, 5.5, plain(joined(...sentencesOf(recipient).filter(s => !/^On pump\.fun\b/.test(s)).slice(0, 2), caveatOf(recipient))), [recipient.id], needed(recipient), strong ? 7 : 6);
+    // a program account (the finding counts transfers, not claims): it says what it is, then what came to it
+    else if (recipient && (!fees || (recipient.numbers?.sol ?? 0) > (fees.numbers?.sol ?? 0))) add(MONEY, 5.5, plain(joined(...sentencesOf(recipient).filter(s => !/^On pump\.fun\b/.test(s)).slice(0, recipient.numbers?.transfers != null ? 3 : 2), caveatOf(recipient))), [recipient.id], needed(recipient), strong ? 7 : 6);
   }
   // the small wallets: an estimate that is not 0, with the finding's note that it is a lower bound;
   // evidence when the finding is likely or proven, and under a weak verdict what was found among them

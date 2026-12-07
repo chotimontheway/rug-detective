@@ -349,10 +349,48 @@ export async function findCreation(mint) {
 // A failed lookup throws (the caller records the activity as unknown); it is never cached.
 export const BUSY_TXS = 1000;
 export const BUSY_SPAN_SEC = 6 * 3600;
+// Whether a transaction moved value beyond its fee: a token balance changed, or SOL moved to or from an
+// account other than the fee payer paying the fee (a transfer, a tip, rent). A transaction that only
+// paid its fee (a memo, a no-op a bot sends to look busy) moved none.
+export function movesValue(t) {
+  const m = t?.meta;
+  if (!m) return false;
+  const pre = m.preBalances || [], post = m.postBalances || [];
+  for (let i = 0; i < Math.max(pre.length, post.length); i++) {
+    const d = (post[i] ?? 0) - (pre[i] ?? 0) + (i === 0 ? (m.fee || 0) : 0);
+    if (d !== 0) return true;
+  }
+  const tb = new Map();
+  for (const b of m.preTokenBalances || []) tb.set(b.accountIndex, b.uiTokenAmount?.amount);
+  for (const b of m.postTokenBalances || []) if (tb.get(b.accountIndex) !== b.uiTokenAmount?.amount) return true;
+  for (const b of m.preTokenBalances || []) if (!(m.postTokenBalances || []).some(x => x.accountIndex === b.accountIndex)) return true;
+  return false;
+}
+// The latest 100 successful transactions of a busy address up to a slot, in full (cached in the tx
+// cache), with the share the address signed and the share that moved value beyond the fee.
+async function busySample(addr, { sig, slot, list = null }) {
+  let txs = null;
+  const f = slot ? await gtfa(addr, { transactionDetails: 'full', encoding: 'jsonParsed', maxSupportedTransactionVersion: 1, sortOrder: 'desc', limit: 100, filters: { status: 'succeeded', slot: { lte: slot } } }, 10) : null;
+  if (f) { f.data.forEach(cacheTx); txs = f.data; }
+  else {
+    const sigs = list ? list.slice(0, 100).map(x => x.sig) : signatureList(await call(primary, 'getSignaturesForAddress', [addr, { before: sig, limit: 100 }]), addr).filter(x => !x.err).map(x => x.signature);
+    txs = (await Promise.all(sigs.map(getTx))).filter(Boolean);
+  }
+  if (!txs.length) throw new Error(`the transactions of ${addr} could not be read`);
+  const own = txs.filter(t => t.transaction.message.accountKeys.some(k => (k.pubkey ?? k) === addr && k.signer));
+  return { txs, f, ownShare: own.length / txs.length, valueShare: own.length ? own.filter(movesValue).length / own.length : txs.filter(movesValue).length / txs.length, sample: txs.length };
+}
 export async function activity(addr, { sig, slot }) {
   const key = `act2|${addr}|${sig}`;
   const h = readHist(key);
-  if (h) { countCached(); return { n: h.n, spanSec: h.spanSec, ownShare: h.ownShare ?? null, sample: h.sample ?? null, basis: 'succeeded' }; }
+  // a busy entry read before valueShare existed: its latest 100 transactions are read again (E6)
+  if (h && h.n >= BUSY_TXS && h.spanSec != null && h.spanSec < BUSY_SPAN_SEC && h.valueShare === undefined) {
+    const b = await busySample(addr, { sig, slot });
+    const out = { n: h.n, spanSec: h.spanSec, ownShare: b.ownShare, sample: b.sample, valueShare: b.valueShare };
+    writeHist(key, out);
+    return { ...out, basis: 'succeeded' };
+  }
+  if (h) { countCached(); return { n: h.n, spanSec: h.spanSec, ownShare: h.ownShare ?? null, sample: h.sample ?? null, ...(h.valueShare != null ? { valueShare: h.valueShare } : {}), basis: 'succeeded' }; }
   const old = readHist(`act|${addr}|${sig}`);
   if (old && !(old.n >= BUSY_TXS && old.spanSec != null && old.spanSec < BUSY_SPAN_SEC)) { countCached(); return { n: old.n, spanSec: old.spanSec, ownShare: null, sample: null, basis: 'all' }; }
   let list;
@@ -364,16 +402,12 @@ export async function activity(addr, { sig, slot }) {
   }
   const out = { n: list.length, spanSec: list.length ? list[0].t - list.at(-1).t : null, ownShare: null, sample: null };
   if (out.n >= BUSY_TXS && out.spanSec != null && out.spanSec < BUSY_SPAN_SEC) {
-    // who signed them: the latest 100 in full
-    let txs = null;
-    const f = slot ? await gtfa(addr, { transactionDetails: 'full', encoding: 'jsonParsed', maxSupportedTransactionVersion: 1, sortOrder: 'desc', limit: 100, filters: { status: 'succeeded', slot: { lte: slot } } }, 10) : null;
-    if (f) { f.data.forEach(cacheTx); txs = f.data; }
-    else txs = (await Promise.all(list.slice(0, 100).map(x => getTx(x.sig)))).filter(Boolean);
-    if (!txs.length) throw new Error(`the transactions of ${addr} could not be read`);
-    const own = txs.filter(t => t.transaction.message.accountKeys.some(k => (k.pubkey ?? k) === addr && k.signer)).length;
-    out.ownShare = own / txs.length;
-    out.sample = txs.length;
-    if (f && slot) writeHist(`rsig|${addr}|${slot}`, { signers: txs.map(signersOf) });
+    // who signed them, and whether they moved value beyond the fee: the latest 100 in full
+    const b = await busySample(addr, { sig, slot, list });
+    out.ownShare = b.ownShare;
+    out.sample = b.sample;
+    out.valueShare = b.valueShare;
+    if (b.f && slot) writeHist(`rsig|${addr}|${slot}`, { signers: b.txs.map(signersOf) });
   }
   writeHist(key, out);
   return { ...out, basis: 'succeeded' };

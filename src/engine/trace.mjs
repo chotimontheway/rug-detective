@@ -166,6 +166,9 @@ export async function followOuts(outs, ctx, freshAfter = null, deps = { downstre
 const TRADE_LOGS = /Instruction: (Buy|Sell|Swap\w*|Route\w*|SharedAccountsRoute\w*|ExactOutRoute|BuyExactIn|SellExactIn|Trade)$/;
 const COLLECT_LOGS = /Instruction: (CollectCreatorFee|CollectCoinCreatorFee|ClaimCreatorFee|collect_creator_fee|collect_coin_creator_fee)$/i;
 const DISTRIBUTE_LOGS = /Instruction: (DistributeCreatorFees|distribute_creator_fees)$/i;
+// pump.fun holder rewards: a program account that receives a token's creator fees pays them out to the
+// token's holders with this instruction
+const HOLDER_PAYOUT_LOGS = /Instruction: (DistributeFeeToHolders|distribute_fee_to_holders)$/i;
 export function vaultPayout(d) {
   const tokenAccounts = new Set(Object.keys(d.owners || {}));
   let paid = 0;
@@ -243,11 +246,23 @@ export async function traceRange(w, { fromTime, toTime }, ctx = newContext(), { 
   const next = nextLaunch(res.creates, ctx?.mint || null);
   if (follow && next) res.nextLaunch = { time: next.time, sig: next.sig, mint: next.mint };
   const outs = [];
+  // payouts to the token's holders (a holder rewards account paying out what it received): { n, sol,
+  // firstT, lastT, sig (the first) }
+  let pay = null;
   for (const d of decoded) {
     const c = feeClaimOf(d, w);
-    if (c) res.feeClaims.push(c);
+    // signed: false marks fees that came in a transaction w did not sign (another wallet or a crank
+    // sent them: no claim by w)
+    if (c) res.feeClaims.push(d.signers.includes(w) ? c : { ...c, signed: false });
+    const lost = -((d.solDelta[w] || 0) + (d.wsolDelta?.[w] || 0));
+    if (lost > 0.000001 && d.logs.some(l => HOLDER_PAYOUT_LOGS.test(l))) {
+      pay = pay || { n: 0, sol: 0, firstT: d.time, lastT: d.time, sig: d.sig };
+      pay.n++; pay.sol += lost; pay.lastT = d.time;
+      continue;
+    }
     if (follow) outs.push(...outflowsFrom(d, w));
   }
+  if (pay) res.holderPayouts = pay;
   if (follow) res.outs = await followOuts(outs, ctx, toTime, undefined, { split: res.nextLaunch || null });
   return res;
 }

@@ -7,16 +7,16 @@ import { collect } from './collect.mjs';
 import { buildLedger, addChainRows, relayRows, slotsToOrder, orderWithinSlots, rebuildSelling, fallAfterPeak } from './ledger.mjs';
 import { selectWallets, anchorsFor, sweepTargets, NOT_A_TRADER } from './select.mjs';
 import { traceFunding, traceSweep, traceRange, launchesBefore, DEV_PAGES } from './trace.mjs';
-import { buildGroups, volumeEstimate, writeFindings, verdictFor, eligibleWallets, sharedFundingNodes, fundingChain, busyActivity, busyAll, busyExit, bigSell, describeCliffs, feesAllShared } from './analyze.mjs';
+import { buildGroups, volumeEstimate, writeFindings, verdictFor, eligibleWallets, sharedFundingNodes, fundingChain, busyActivity, busyLoose, busyAll, busyExit, bigSell, describeCliffs, feesAllShared, crashTally, crashEventList, earlierCrashOf, untracedBurstsOf, devTakeOf, feeRecipientOf, holderRewardsOf } from './analyze.mjs';
 import { loadLabels, labelsFor } from './labels.mjs';
 import { reattribute } from './ledger.mjs';
 import { newContext, withContext } from './context.mjs';
 import { dateTime, fmtN } from './format.mjs';
-import { seenRecords, cosignPairs, cosignLink, tokenTransfers, transferLink, delegateMoves, confirmDelegates, delegateLinks, findBundles, gradeAdjacent, checkOversells, observe, exitLinks, lockstepPairs, feeShareLinks, sniperCheck, applySniperChecks, filterLinks, sponsorCheck, applySponsorChecks, txRecord, sellPayCandidates, sellPayLinks } from './links.mjs';
+import { seenRecords, cosignPairs, cosignLink, tokenTransfers, transferLink, delegateMoves, confirmDelegates, delegateLinks, findBundles, gradeAdjacent, checkOversells, observe, exitLinks, lockstepPairs, feeShareLinks, sniperCheck, applySniperChecks, filterLinks, sponsorCheck, applySponsorChecks, txRecord, sellPayCandidates, sellPayLinks, crossTokenBundles, tokenOrigins, JITO_LOOKUPS_RAISED, MAX_CROSS_LOOKUPS, MIN_TRANSFER_SHARE, ORIGIN_READS } from './links.mjs';
 import { bundleOfTx, bundleById } from './jito.mjs';
 import { activity, recentSigners, isOnCurve, rpcMode, getTx, blockSignatures, history, findCreation, decode } from '../solana.mjs';
 import { writeMemo } from '../memo.mjs';
-import { mapLimit, seededRandom, round, isAddress, safeMessage } from '../util.mjs';
+import { mapLimit, seededRandom, round, isAddress, safeMessage, sum } from '../util.mjs';
 
 export const CASE_VERSION = 2;
 // wallets next to the create checked for launch sniping in one case (each check reads two pages of its
@@ -86,8 +86,9 @@ export function relayersOf(relayInfo, { eligible = () => true, isSponsor = () =>
 // seller still sold in the dump: the caps of selectWallets are a tracing budget, not part of the
 // role; top earners and big buyers are ranks, so fresh decides them); a wallet traced for a trade role
 // (or the dev) takes the ones fresh gives it (a sampled wallet is not given one: it was not traced for
-// it). untracedRanked counts the wallets fresh gives a trade role that were not traced for one.
-// Returns { changes: [{ w, lost, gained }], untracedRanked }.
+// it). untracedRanked counts the wallets fresh gives a trade role that were not traced for one; untraced
+// lists them with those roles (a wallet the case does not hold at all, or holds only as sampled).
+// Returns { changes: [{ w, lost, gained }], untracedRanked, untraced: [{ w, roles }] }.
 export function reselectRoles(roles, fresh, relayers = new Set(), { keep = () => false } = {}) {
   const tradeRoles = (rs, w) => (relayers.has(w) || !rs ? [] : TRADE_ROLES.filter(x => rs.has(x)));
   const changes = [];
@@ -101,12 +102,22 @@ export function reselectRoles(roles, fresh, relayers = new Set(), { keep = () =>
     if (relayers.has(w)) r.add('relayer');
     if (lost.length || gained.length) changes.push({ w, lost, gained });
   }
-  let untracedRanked = 0;
+  const untraced = [];
   for (const [w, r] of fresh) {
     const cur = roles.get(w);
-    if (tradeRoles(r, w).length && !(cur && (TRADE_ROLES.some(x => cur.has(x)) || cur.has('dev')))) untracedRanked++;
+    if (tradeRoles(r, w).length && !(cur && (TRADE_ROLES.some(x => cur.has(x)) || cur.has('dev')))) untraced.push({ w, roles: tradeRoles(r, w) });
   }
-  return { changes, untracedRanked };
+  return { changes, untracedRanked: untraced.length, untraced };
+}
+// E4: of the wallets that rank among the dump or cliff sellers only once trades moved (to the wallet
+// whose tokens moved, or into block order), those the case did not trace for a role, biggest crash
+// selling first (crashSol(w)), then by address: [{ w, roles }]. A relayer, the dev and a wallet already
+// traced for a trade role are never among them.
+export const LATE_TRACE_ROLES = ['dumper', 'cliff_seller'];
+export const MAX_LATE_TRACES = 30;
+export function lateTraceCandidates(untraced, { isTraced = () => false, crashSol = () => 0 } = {}) {
+  return untraced.filter(x => !isTraced(x.w) && x.roles.some(r => LATE_TRACE_ROLES.includes(r)))
+    .sort((a, b) => crashSol(b.w) - crashSol(a.w) || (a.w < b.w ? -1 : 1));
 }
 // The limits line for very busy exit addresses whose latest senders were not read (see busyExit): es is
 // linkChecks.exitSenders; one address can be checked at several moments (once per slot it received
@@ -116,6 +127,56 @@ export function exitSendersLimit(es) {
   const n = es.checked - es.read + es.failed, a = es.unreadAddresses || 1;
   const why = [es.failed ? 'RPC errors' : '', es.budget ? 'the RPC budget for one case ran out' : es.capped ? `only ${MAX_EXIT_SENDER_READS} reads are made` : ''].filter(Boolean).join(', and ');
   return `Who sent the latest transactions of ${a === 1 ? 'a very busy exit address' : `${a} very busy exit addresses`} could not be read at ${n === 1 ? 'one of the times' : `${n} of the times`} wallets sent SOL to ${a === 1 ? 'it' : 'them'} (${why}), so the links of those transfers were dropped as exits to a busy address.`;
+}
+// E3: sellers in the counted crash events whose sells passed their buys by this share of the supply have
+// their tokens' origin read (the largest ORIGIN_SELLERS of them); oversold lists those past
+// OVERSOLD_SHARE, with where their tokens came from
+export const ORIGIN_EXCESS_SHARE = 0.001;
+export const ORIGIN_SELLERS = 10;
+export const OVERSOLD_SHARE = 0.005;
+// The sellers in the counted crash events (of the crash seller amount, not relayers, not wallets labelled
+// a bot, service, exchange, program or launchpad and not gas sponsors: notTrader) that sold
+// OVERSOLD_SHARE of the supply or more beyond what they bought, with where their tokens came from as
+// the origin reads found it (tokenOrigins). What they bought counts the buys the trade feed booked to
+// them and the buys through other programs the reads found (swapIn). A sender is named only when it
+// sent at least ORIGIN_NAME_SHARE of the excess: an address of a proven or likely group ('group'),
+// else a launch buyer (a first slot or early buyer of this token, 'launch_buyer'), else 'unknown' with
+// the sender that signed its transfers as from, or from null when no such sender was found (a dust
+// sender is never named). senders: the biggest senders found
+// (up to 5). reads: the transactions read for the seller (its own account and its senders');
+// complete: its own account was read to its start. Returns [{ addr,
+// pctSupply, sold, bought, reads, complete, source: { kind, from, sig, group?, senders } }], the
+// largest first.
+export const ORIGIN_NAME_SHARE = 0.1;
+export function oversoldOf({ L, groups = [], origins = [], isRelayer = () => false, notTrader = () => false, roles = new Map(), supply = L.supply || 1e9 }) {
+  const strong = new Map();
+  for (const g of groups) if (g.level !== 'weak') for (const a of [...(g.members || []), ...(g.addresses || [])]) if (!strong.has(a)) strong.set(a, g.id);
+  const launchBuyer = a => { const r = roles.get(a); if (r && (r.has('first_slots') || r.has('early'))) return true; const fb = L.wallets.get(a)?.firstBuy; return !!(fb && L.earlyEnd != null && fb.t <= L.earlyEnd); };
+  const sellers = new Set();
+  for (const x of crashEventList(L)) for (const s of x.ev.sellers) if (bigSell(s) && !isRelayer(s.w) && !notTrader(s.w)) sellers.add(s.w);
+  const out = [];
+  for (const w of sellers) {
+    const st = L.wallets.get(w);
+    const o = origins.find(x => x.w === w);
+    const bought = (st?.tokIn || 0) + (o?.swapIn?.tok || 0);
+    const excess = (st?.tokOut || 0) - bought;
+    if (!(excess >= OVERSOLD_SHARE * supply)) continue;
+    const hops = (o?.hops || []).filter(h => h.from !== w).slice().sort((a, b) => a.hop - b.hop || b.tok - a.tok || (a.from < b.from ? -1 : 1));
+    const big = hops.filter(h => h.tok >= ORIGIN_NAME_SHARE * excess);
+    const g = big.find(h => strong.has(h.from));
+    const lb = g ? null : big.find(h => launchBuyer(h.from));
+    const tr = g || lb ? null : big.find(h => h.hop === 1 && h.signed);
+    const senders = hops.filter(h => h.hop === 1).slice(0, 5).map(h => ({ from: h.from, tok: round(h.tok, 0), sig: h.sig }));
+    const source = g ? { kind: 'group', from: g.from, sig: g.sig, group: strong.get(g.from) }
+      : lb ? { kind: 'launch_buyer', from: lb.from, sig: lb.sig }
+        : tr ? { kind: 'unknown', from: tr.from, sig: tr.sig }
+          : { kind: 'unknown', from: null, sig: null };
+    if (senders.length) source.senders = senders;
+    out.push({ addr: w, pctSupply: round(excess / supply * 100, 2), sold: round(st.tokOut, 0), bought: round(bought, 0),
+      ...(o?.swapIn?.tok > 0 ? { swapIn: round(o.swapIn.tok, 0) } : {}),
+      ...(o ? { reads: o.reads ?? null, complete: !!o.complete } : {}), source });
+  }
+  return out.sort((a, b) => b.pctSupply - a.pctSupply || (a.addr < b.addr ? -1 : 1));
 }
 // blocks read to put the rows of one slot in their real order (see slotsToOrder)
 export const MAX_ORDER_BLOCKS = 10;
@@ -161,6 +222,12 @@ export function firstRunOf(prev, usage, generatedAt) {
     return { coingeckoCalls: usage.coingeckoCalls, rpcCalls: usage.rpcCalls, heliusCredits: usage.heliusCredits, seconds: usage.seconds, rpcMode: usage.rpcMode, generatedAt };
   }
   return null;
+}
+
+// When this case was first written: kept across re-runs (inside usage, so it is not in the sealed hash),
+// else the first run's time, else when the saved case was written, else now.
+export function firstSeenOf(prev, firstRun, generatedAt) {
+  return prev?.usage?.firstSeen ?? firstRun?.generatedAt ?? prev?.usage?.firstRun?.generatedAt ?? prev?.generatedAt ?? generatedAt;
 }
 
 // investigate(mint, { windowHours, window: { from, to }, progress, source, rpcBudget, saved, write, now })
@@ -281,6 +348,8 @@ async function run(mint, { windowHours = 24, window = null, progress = () => {},
     else {
       try { recipientSweep = await traceRange(feeRecipient, range, ctx, { follow: false, pages: DEV_PAGES }); }
       catch { fails.sweep++; recipientFailed = true; }
+      // a program account (off the curve) has no key: what came to it was sent by others, no claim
+      if (recipientSweep) recipientSweep.onCurve = isOnCurve(feeRecipient);
     }
   }
   // pump.fun fee sharing: addresses the dev named to receive this token's creator fees (the latest
@@ -338,11 +407,41 @@ async function run(mint, { windowHours = 24, window = null, progress = () => {},
   let bundleRes = { bundles: [], links: [], lookups: 0, createLookup: null, notes: [], records: [], failed: 0 };
   if (creation && data.launchInWindow) {
     progress('links', 'Asking Jito which launch transactions landed in one bundle');
-    bundleRes = await findBundles({ creation, rows: L.rows, traced, firstBuys, mint, deps: { bundleOfTx, bundleById, fetchTx: getTx, blockSignatures } })
+    bundleRes = await findBundles({ creation, rows: L.rows, traced, firstBuys, mint, raiseTo: JITO_LOOKUPS_RAISED, deps: { bundleOfTx, bundleById, fetchTx: getTx, blockSignatures } })
       .catch(() => ({ bundles: [], links: [], lookups: 0, createLookup: 'failed', notes: ['The Jito bundle records could not be read.'], records: [], failed: 1 }));
-    linkChecks.bundles = { lookups: bundleRes.lookups, failed: bundleRes.failed || 0, create: bundleRes.createLookup };
+    linkChecks.bundles = { lookups: bundleRes.lookups, failed: bundleRes.failed || 0, create: bundleRes.createLookup, ...(bundleRes.raised ? { raised: true } : {}) };
   }
   limits.push(...bundleRes.notes);
+  // E3: where the tokens of the crash and signal burst sellers that sold more than they bought came from
+  // (see tokenOrigins): the counted crash events' sellers of the crash seller amount whose sells passed
+  // their buys by ORIGIN_EXCESS_SHARE of the supply or more, the largest ORIGIN_SELLERS of them
+  let origin = { origins: [], records: [], failed: 0 };
+  linkChecks.origins = { sellers: 0, reads: 0, failed: 0, ran: false };
+  const labelledOut = w => !!allLabels[w] && NOT_A_TRADER.has(allLabels[w].kind);
+  // the crash sellers past the excess share that were not read yet, largest first (up to max)
+  const originCands = (done, max) => {
+    const sellerSet = new Map();
+    for (const x of crashEventList(L)) for (const sl of x.ev.sellers) if (bigSell(sl)) sellerSet.set(sl.w, true);
+    return [...sellerSet.keys()].filter(w => !done.has(w)).map(w => ({ w, excess: (L.wallets.get(w)?.tokOut || 0) - (L.wallets.get(w)?.tokIn || 0) }))
+      .filter(x => x.excess >= ORIGIN_EXCESS_SHARE * supply && !labelledOut(x.w))
+      .sort((a, b) => b.excess - a.excess || (a.w < b.w ? -1 : 1)).slice(0, max);
+  };
+  const tokenAccountOf = async (w, row) => {
+    const t = await getTx(row.sig);
+    if (!t) return null;
+    const keys = t.transaction.message.accountKeys.map(k => k.pubkey ?? k);
+    const b = [...(t.meta?.preTokenBalances || []), ...(t.meta?.postTokenBalances || [])].find(x => x.owner === w && x.mint === mint);
+    return b ? keys[b.accountIndex] : null;
+  };
+  if (!linkChecks.skipped && data.launchInWindow) {
+    const cand = originCands(new Set(), ORIGIN_SELLERS);
+    if (cand.length) {
+      progress('links', `Reading where ${cand.length} seller${cand.length === 1 ? '' : 's'} that sold more than ${cand.length === 1 ? 'it' : 'they'} bought got the tokens`);
+      origin = await tokenOrigins({ sellers: cand, rows: L.rows, mint, isTrader: a => L.wallets.has(a), deps: { tokenAccountOf, accountHistory: (acct, o) => (rpcUsed() > rpcBudget ? Promise.resolve({ txs: [], exhausted: false }) : history(acct, { dir: 'before', sig: o.sig, slot: o.slot, limit: o.limit })) } })
+        .catch(() => ({ origins: [], records: [], failed: 1 }));
+      linkChecks.origins = { sellers: cand.length, reads: sum(origin.origins, o => o.reads), failed: origin.failed || 0, ran: true };
+    }
+  }
   if (creation && data.launchInWindow && bundleRes.createLookup === 'failed') limits.push("Jito's bundle record of the create transaction could not be read, so a launch bundle may be missed.");
   // sells that can hand SOL to the next buyer inside the sell: a traced wallet's sell in the slot of
   // another traced wallet's first buy (see sellPayCandidates), read up to MAX_PAY_READS, cached or not
@@ -391,12 +490,51 @@ async function run(mint, { windowHours = 24, window = null, progress = () => {},
   const spc = applySponsorChecks(cosPairs.map(cosignLink), cosPairs, { sponsorOf: a => sponsorRes.get(a) ?? null, exempt });
   const cos = spc.links;
   const sponsors = spc.sponsors;
+  // E1: Jito bundles of the cosign transactions already read and of the sells in slots where 2 or more
+  // traced wallets sold this token, trades of any pump.fun token counted (see crossTokenBundles)
+  let crossRes = { bundles: [], links: [], lookups: 0, candidates: 0, capped: false, reads: 0, failed: 0 };
+  if (!linkChecks.skipped) {
+    const slotOf = new Map(records.map(r => [r.sig, r.slot]));
+    const cosSigs = [...new Set(cosPairs.flatMap(p => p.sigs || [p.sig]))].sort((a, b) => (slotOf.get(a) ?? 0) - (slotOf.get(b) ?? 0) || (a < b ? -1 : 1));
+    const bySlot = new Map();
+    for (const r of L.rows) if (r.side === 'sell' && traced.has(r.w)) (bySlot.get(r.slot) || bySlot.set(r.slot, []).get(r.slot)).push(r);
+    // sells in a counted crash event are a kind of their own (crash_sell), so they get lookups too
+    const crashSpans = crashEventList(L).map(x => [x.t, x.end]);
+    const inCrash = t => crashSpans.some(([a, b]) => t >= a && t <= b);
+    const slotSells = [...bySlot.entries()].filter(([, rs]) => new Set(rs.map(r => r.w)).size >= 2).sort((a, b) => a[0] - b[0])
+      .flatMap(([, rs]) => rs.slice().sort((x, y) => (x.sig < y.sig ? -1 : 1)).map(r => ({ sig: r.sig, t: r.t, kind: inCrash(r.t) ? 'crash_sell' : 'slot_sell' })));
+    const covered = new Set(bundleRes.bundles.flatMap(b => (b.txs || []).map(x => x.sig)));
+    // cosign transactions, sells in crash slots and other slot sells share the lookups in turn (see
+    // crossTokenBundles), each kind in slot order
+    const cands = [...cosSigs.map(sig => ({ sig, t: records.find(r => r.sig === sig)?.t ?? null, kind: 'cosign' })), ...slotSells];
+    if (cands.some(c => !covered.has(c.sig))) {
+      progress('links', 'Asking Jito whether wallets that signed or sold together landed in one bundle, for any pump.fun token');
+      crossRes = await crossTokenBundles({ cands, mint, isTraced: w => traced.has(w), isTrader: w => L.wallets.has(w), covered, deps: { bundleOfTx, bundleById, fetchTx: getTx }, maxLookups: MAX_CROSS_LOOKUPS })
+        .catch(() => ({ bundles: [], links: [], lookups: 0, candidates: 0, capped: false, reads: 0, failed: 1 }));
+    }
+    linkChecks.crossBundles = { lookups: crossRes.lookups, candidates: crossRes.candidates, bundles: crossRes.bundles.length, links: crossRes.links.length, reads: crossRes.reads, failed: crossRes.failed, capped: crossRes.capped,
+      ...(crossRes.asked ? { asked: crossRes.asked } : {}),
+      kinds: Object.fromEntries(['cosign', 'crash_sell', 'slot_sell'].map(k => [k, cands.filter(c => c.kind === k && !covered.has(c.sig)).length])) };
+    if (crossRes.capped) limits.push(`Only ${MAX_CROSS_LOOKUPS} of the transactions in which traced wallets signed together or sold in one slot were checked against Jito's bundle records for trades of other tokens.`);
+  }
   // a plain transfer counts when the sender signed it and one of the two is traced (the sender traded this token too)
   // a receiver that is neither traced nor a trader of this token (outsider) must also not be a very busy
   // address (see filterLinks): an address many people send tokens to signs nothing, so the wallet test
   // alone never finds it busy
   const tts = tokenTransfers(records, { isSender: w => traced.has(w) || L.wallets.has(w), supply }).filter(x => traced.has(x.from) || traced.has(x.to)).map(x => transferLink(x, supply, tokN))
     .map(l => (traced.has(l.b) || L.wallets.has(l.b) ? l : { ...l, outsider: true }));
+  // E3: the plain transfers into an overselling seller (and one hop further back) that their sender
+  // signed are token_transfer links too (proven), from the same size per transfer as any other
+  const ttKey = new Set(tts.map(l => `${l.a}|${l.b}`));
+  const originLinks = [];
+  for (const o of origin.origins) for (const h of o.hops) {
+    if (!h.signed || h.from === h.to || ttKey.has(`${h.from}|${h.to}`)) continue;
+    // the same floor per transfer as any token_transfer link (MIN_TRANSFER_SHARE of the supply)
+    if (!((h.first ?? h.tok) >= MIN_TRANSFER_SHARE * supply)) continue;
+    ttKey.add(`${h.from}|${h.to}`);
+    const l = transferLink({ from: h.from, to: h.to, tok: h.tok, first: h.first ?? h.tok, count: h.count || 1, sig: h.sig, slot: h.slot, t: h.t }, supply, tokN);
+    originLinks.push({ ...l, origin: true, ...(traced.has(l.b) || L.wallets.has(l.b) ? {} : { outsider: true }) });
+  }
   const dm = delegateMoves(records, w => traced.has(w));
   // the same move can be found twice (seen by a trace and read as a delegate sell)
   dm.moves = [...new Map(dm.moves.map(m => [`${m.sig}|${m.owner}`, m])).values()];
@@ -412,6 +550,8 @@ async function run(mint, { windowHours = 24, window = null, progress = () => {},
   // launch snipers: a wallet in the create bundle or right after the create is linked by that placement
   // only when it is not a bot that buys other creators' launches too (see sniperCheck)
   const launchTies = bundleRes.links.filter(l => (l.kind === 'bundle' && l.createBundle) || l.kind === 'adjacent');
+  // the dev and the addresses that funded it: a launch by one of them is no launch of another creator
+  const devTies = new Set([sel.dev, ...(sel.dev ? fundingChain(funding.get(sel.dev)?.main).map(n => n.addr) : [])].filter(Boolean));
   const checks = new Map();
   const snipers = [];
   const toCheck = [];
@@ -420,7 +560,7 @@ async function run(mint, { windowHours = 24, window = null, progress = () => {},
   for (const l of toCheck.slice(0, MAX_SNIPER_CHECKS)) {
     if (rpcUsed() > rpcBudget) break;
     try {
-      const r = await sniperCheck(l.b, { sig: l.sig, slot: l.slot, creator: sel.dev, mint, deps: { history, findCreation } });
+      const r = await sniperCheck(l.b, { sig: l.sig, slot: l.slot, creator: sel.dev, mint, deps: { history, findCreation }, tiedTo: devTies });
       checks.set(l.b, r);
       linkChecks.snipers.checked++;
       if (r.sniper) {
@@ -446,7 +586,10 @@ async function run(mint, { windowHours = 24, window = null, progress = () => {},
   const steps = lockstepPairs(L.rows, { isTraced: w => traced.has(w), exclude: w => !!L.wallets.get(w)?.botLike });
   // SOL a seller handed to another trader inside its own sell (the exit traces leave trades out)
   const sellPays = sellPayLinks(records, { isTraced: w => traced.has(w), isTrader: w => L.wallets.has(w), isBot: w => !!L.wallets.get(w)?.botLike, skipTo: a => !!sel.dev && a === sel.dev });
-  const rawLinks = [...cos, ...sn.links, ...dels, ...tts, ...fsl, ...exits, ...sellPays, ...steps];
+  // a bundle of another token with a known launch sniper in it ties nobody (as for this token's launch)
+  const crossLinks = crossRes.links.filter(l => checks.get(l.a)?.sniper !== true && checks.get(l.b)?.sniper !== true);
+  if (crossLinks.length < crossRes.links.length) linkChecks.crossBundles.droppedSniper = crossRes.links.length - crossLinks.length;
+  const rawLinks = [...cos, ...sn.links, ...crossLinks, ...dels, ...tts, ...originLinks, ...fsl, ...exits, ...sellPays, ...steps];
 
   // how busy each address was at the moment that matters (an exchange hot wallet or a relayer service
   // is very busy): every funding address shared by traced wallets, every address in the dev's funding
@@ -510,7 +653,8 @@ async function run(mint, { windowHours = 24, window = null, progress = () => {},
     return what === 'exit' && a ? { ...a, onCurve: isOnCurve(addr), insideShare: exitShare.get(`${addr}|${sig}`) ?? null } : a;
   };
   // a link counts only when neither wallet was very busy (or unknown) at that moment
-  const fl = filterLinks(rawLinks, { actOf, busy: busyActivity, busyDest: busyExit, exempt, isSniper: a => checks.get(a)?.sniper === true });
+  const fl = filterLinks(rawLinks, { actOf, busy: busyActivity, busyLoose, busyDest: busyExit, exempt, isSniper: a => checks.get(a)?.sniper === true || checks.get(a)?.sniperLoose === true });
+  linkChecks.hardened = { busy: fl.hardened || 0, sniper: sn.hardened || 0 };
   linkChecks.bundles.downgraded = fl.downgraded;
   if (fl.downgraded) limits.push(`${fl.downgraded} bundle link${fl.downgraded === 1 ? ' is' : 's are'} likely only, because ${fl.downgraded === 1 ? "the bundle's" : "each bundle's"} tip was paid by a very busy wallet, a launch sniper or a wallet that could not be checked, which can put other people's transactions into one bundle.`);
   const dropped = { ...fl.dropped, sniper: sn.dropped.sniper, unchecked: sn.dropped.unchecked, sponsor: spc.dropped.sponsor, sponsorUnchecked: spc.dropped.sponsorUnchecked };
@@ -578,7 +722,9 @@ async function run(mint, { windowHours = 24, window = null, progress = () => {},
   // moved trades. A traced wallet loses a role it no longer has; one traced for a trade role (or the
   // dev) takes a new one; a wallet that now ranks there but was not traced is counted (not traced).
   let roleChanges = [], untracedRanked = 0;
-  if (delegateSells.length || relayedRows.length || relayers.size) {
+  // the roles chosen again by the same rules on the trades as they now stand (also after the trades
+  // inside slots are put in block order, E4)
+  const rechooseRoles = () => {
     // a relayer is kept out of the top earner, big buyer and launch buyer slots as a service is
     const asService = Object.fromEntries([...relayers].map(w => [w, { name: 'relayer', kind: 'service' }]));
     const sel2 = selectWallets({ token, launchT, L, rnd: seededRandom(mint), dev, window: W, labels: { ...allLabels, ...asService } });
@@ -592,7 +738,75 @@ async function run(mint, { windowHours = 24, window = null, progress = () => {},
       if (role === 'cliff_seller') return (L.cliffs || []).some(cl => cl.sellers.some(x => x.w === w && bigSell(x)));
       return false;
     };
-    ({ changes: roleChanges, untracedRanked } = reselectRoles(sel.roles, sel2.roles, relayers, { keep }));
+    return reselectRoles(sel.roles, sel2.roles, relayers, { keep });
+  };
+  // E4: wallets that rank among the dump or cliff sellers only once trades moved (to the wallet whose
+  // tokens moved in them, or into block order) are traced as the first ones were (funding, and where
+  // their money went), biggest crash selling first, up to MAX_LATE_TRACES per case. Their funding joins
+  // the grouping (a shared funder they bring is checked for activity as the first ones were) and their
+  // exits are linked and filtered by the same rules; the transactions their traces saw are not read
+  // again for wallets that signed together, token transfers or bundles. Returns the wallets traced.
+  const late = { candidates: 0, traced: 0, failed: 0, capped: 0, budget: 0, links: 0 };
+  linkChecks.lateTraces = late;
+  const lateSeen = new Set();
+  const traceLate = async untraced => {
+    const tally = crashTally(L);
+    const cands = lateTraceCandidates(untraced, { crashSol: w => tally.sellers.get(w)?.sol || 0 }).filter(x => x.w !== sel.dev && !relayers.has(x.w) && !lateSeen.has(x.w));
+    const done = [];
+    for (const { w, roles: rs } of cands) {
+      lateSeen.add(w);
+      late.candidates++;
+      if (late.traced >= MAX_LATE_TRACES) { late.capped++; continue; }
+      if (rpcUsed() > rpcBudget) { late.budget++; continue; }
+      let f = funding.get(w) || null, s = sweeps.get(w) || null;
+      try {
+        if (!f) { const a = anchorsFor(L, w, dev, createAnchor).fund; if (a) f = await traceFunding(w, a, ctx); }
+        if (!s) { const a = anchorsFor(L, w).sweep; if (a) s = await traceSweep(w, a, { freshAfter: W.to }, ctx); }
+      } catch { late.failed++; continue; }
+      if (f) funding.set(w, f);
+      if (s) sweeps.set(w, s);
+      const r = sel.roles.get(w) || new Set();
+      for (const x of rs) r.add(x);
+      sel.roles.set(w, r);
+      if (!traced.has(w)) { traced.add(w); wallets.push(w); }
+      done.push(w);
+      late.traced++;
+    }
+    if (!done.length) return done;
+    // their exits, linked and filtered as the first ones were
+    const isLate = new Set(done);
+    const key = l => `${l.kind}|${l.a}|${l.b}|${l.sig}`;
+    const have = new Set([...rawLinks, ...links].map(key));
+    const fresh = exitLinks(sweeps, { isTraced: w => traced.has(w), isTrader: w => L.wallets.has(w), skip: a => a === mint, lastSellOf })
+      .filter(l => (isLate.has(l.a) || isLate.has(l.b)) && !have.has(key(l)));
+    // the activity of their link ends and of the shared funders they bring
+    const ask = new Map();
+    const want2 = (addr, a) => { if (addr && a?.sig && !actAt.has(`${addr}|${a.sig}`)) ask.set(`${addr}|${a.sig}`, { addr, sig: a.sig, slot: a.slot }); };
+    for (const l of fresh) { if (!exempt(l.a)) want2(l.a, l); if (!exempt(l.b)) want2(l.b, l); if (l.kind === 'common_exit') want2(l.dest, { sig: l.destSig, slot: l.destSlot }); }
+    const nodes2 = sharedFundingNodes({ eligible: eligibleWallets({ roles: sel.roles, funding, links }), funding });
+    const newNodes = [...nodes2].filter(([a]) => !sharedNodes.has(a));
+    for (const [a, x] of newNodes) want2(a, x.anchor);
+    for (const q of ask.values()) {
+      linkChecks.activity.lookups++;
+      if (rpcUsed() > rpcBudget) { actAt.set(`${q.addr}|${q.sig}`, null); linkChecks.activity.skipped++; continue; }
+      try { actAt.set(`${q.addr}|${q.sig}`, await activity(q.addr, { sig: q.sig, slot: q.slot })); }
+      catch { fails.activity++; linkChecks.activity.failed++; actAt.set(`${q.addr}|${q.sig}`, null); }
+    }
+    for (const [a, x] of nodes2) if (sharedNodes.has(a)) sharedNodes.get(a).wallets = x.wallets;
+    for (const [a, x] of newNodes) { sharedNodes.set(a, x); fundAct.set(a, x.anchor ? actAt.get(`${a}|${x.anchor.sig}`) ?? null : null); }
+    const fl2 = filterLinks(fresh, { actOf, busy: busyActivity, busyLoose, busyDest: busyExit, exempt, isSniper: a => checks.get(a)?.sniper === true || checks.get(a)?.sniperLoose === true });
+    for (const [k, n] of Object.entries(fl2.dropped)) dropped[k] = (dropped[k] || 0) + n;
+    links.push(...fl2.links);
+    links.sort((x, y) => (x.slot ?? 0) - (y.slot ?? 0) || (x.sig < y.sig ? -1 : x.sig > y.sig ? 1 : 0) || (x.a < y.a ? -1 : 1));
+    late.links += fl2.links.length;
+    return done;
+  };
+  if (delegateSells.length || relayedRows.length || relayers.size) {
+    const rc = rechooseRoles();
+    roleChanges = rc.changes;
+    untracedRanked = rc.untracedRanked;
+    // the sellers the moved trades reveal are traced, then counted again (a traced wallet keeps its roles)
+    if ((await traceLate(rc.untraced)).length) untracedRanked = rechooseRoles().untracedRanked;
   }
   if (relayedRows.length) limits.push(`${plural(relayedRows.length, 'trade')} that CoinGecko booked to the wallet that sent ${relayedRows.length === 1 ? 'it' : 'them'} ${relayedRows.length === 1 ? 'was' : 'were'} moved to the wallet whose tokens moved in ${relayedRows.length === 1 ? 'it' : 'them'} (sent by ${listing([...new Set(relayedRows.map(m => m.delegate))].sort())}).`);
   if (escrowRows.length) limits.push(`${plural(escrowRows.length, 'trade')} that CoinGecko booked to ${listing([...new Set(escrowRows.map(m => m.delegate))].sort())} moved the tokens of a program's account (such as an order escrow a keeper fills), not the sender's own; ${escrowRows.length === 1 ? 'it stays' : 'they stay'} booked to the sender, as there is no wallet to move ${escrowRows.length === 1 ? 'it' : 'them'} to.`);
@@ -655,8 +869,30 @@ async function run(mint, { windowHours = 24, window = null, progress = () => {},
     }
     const changed = orders.size ? orderWithinSlots(L.rows, orders) : 0;
     linkChecks.slotOrder = { slots: need.length, read: orders.size, changed };
-    if (changed) { rebuildSelling(L, { launchT }); groups = buildGroups(groupArgs); }
+    if (changed) {
+      rebuildSelling(L, { launchT });
+      // the roles again on the trades in block order (E4); the sellers that reveals are traced
+      const rc = rechooseRoles();
+      const lateNow = await traceLate(rc.untraced);
+      for (const w of lateNow) roles.set(w, sel.roles.get(w));
+      if (lateNow.length) rc.untracedRanked = rechooseRoles().untracedRanked;
+      linkChecks.slotOrder.roleChanges = rc.changes.length;
+      linkChecks.slotOrder.untracedRanked = rc.untracedRanked;
+      if (rc.changes.length || rc.untracedRanked) {
+        const lostN = rc.changes.filter(x => x.lost.length).length, gainedN = rc.changes.filter(x => x.gained.length).length;
+        limits.push(`After the trades inside ${plural(changed, 'slot')} were put in their block order, the roles were chosen again${[lostN ? `: ${plural(lostN, 'traced wallet')} lost a role` : '', gainedN ? `${lostN ? ' and' : ':'} ${plural(gainedN, 'traced wallet')} took a new one` : ''].join('')}${rc.untracedRanked ? `; ${plural(rc.untracedRanked, 'wallet')} that now rank${rc.untracedRanked === 1 ? 's' : ''} among the traced roles ${rc.untracedRanked === 1 ? 'was' : 'were'} not traced` : ''}.`);
+      }
+      groups = buildGroups(groupArgs);
+    }
     if (need.length > orders.size) limits.push(`The order of the trades inside ${plural(need.length - orders.size, 'slot')} could not be read from the block, so a group's peak holding at launch is computed with CoinGecko's order there, which can put a buy before a sell that came first.`);
+  }
+  // the wallets that ranked among the dump or cliff sellers only once trades moved (see traceLate)
+  if (late.candidates) {
+    const left = late.candidates - late.traced;
+    const why = [late.capped ? `only ${MAX_LATE_TRACES} are traced this way in one case` : '', late.budget ? 'the RPC budget for one case ran out' : '', late.failed ? 'RPC errors' : ''].filter(Boolean).join(', and ');
+    limits.push(`${plural(late.candidates, 'wallet')} ranked among the dump or cliff sellers only once trades moved` +
+      (late.traced ? `; ${late.traced === late.candidates ? (late.traced === 1 ? 'it was' : 'all of them were') : `${fmtN(late.traced)} of them ${late.traced === 1 ? 'was' : 'were'}`} traced then (funding and exits), but the transactions ${late.traced === 1 ? 'its trace' : 'their traces'} saw were not read for wallets that signed together, token transfers or bundles` : '') +
+      (left ? `; ${plural(left, 'wallet')} ${left === 1 ? 'was' : 'were'} not traced (${why})` : '') + '.');
   }
   let volume = volumeEstimate({ volume: sel.volume, funding, groups, L, labels: allLabels });
   // the shared funder of the small wallets is named only when it was not a very busy address when it
@@ -686,7 +922,7 @@ async function run(mint, { windowHours = 24, window = null, progress = () => {},
     arbRowsExcluded: { count: hyg.arbRowsExcluded.count, sol: round(hyg.arbRowsExcluded.sol, 4), usd: round(hyg.arbRowsExcluded.usd, 2), dropped: hyg.arbRowsExcluded.dropped },
     routedRowsNetted: { count: hyg.routedRowsNetted.rows, txs: hyg.routedRowsNetted.txs },
     crossPairRowsExcluded: { count: hyg.crossPairRowsExcluded.count, usd: round(hyg.crossPairRowsExcluded.usd, 2) },
-    linksDropped: dropped, linkChecks, jitoLookups: bundleRes.lookups, txsRead: records.length, oversellReads: ds.read,
+    linksDropped: dropped, linkChecks, jitoLookups: bundleRes.lookups + (crossRes.lookups || 0), txsRead: records.length, oversellReads: ds.read,
     relayedTrades: { rows: relayedRows.length, escrowRows: escrowRows.length, wallets: relayInfo.size, relayers: relayers.size, reads: relay.reads, failed: relay.failed, capped: relay.capped, budget: relay.budget, cut: relay.cut, roleChanges: roleChanges.length, untracedRanked },
   };
   // the activity of every funding address that was checked, and the shared funders that link nobody
@@ -738,7 +974,8 @@ async function run(mint, { windowHours = 24, window = null, progress = () => {},
   // chart only the claims that matter: the largest three, and none under 0.5 SOL
   const claimsAll = [...devFeeClaims.map(x => ({ ...x, by: 'dev' })), ...(recipientSweep?.feeClaims || []).map(x => ({ ...x, by: 'recipient' }))];
   const bigClaims = claimsAll.sort((a, b) => b.sol - a.sol || a.time - b.time).slice(0, 3).filter((x, i) => i === 0 || x.sol >= 0.5);
-  for (const x of bigClaims) events.push({ type: 'fee', t: x.time, label: `${x.by === 'dev' ? 'Dev' : 'Fee recipient'} claimed ${round(x.sol, 2)} SOL of creator fees`, sig: x.sig });
+  const recipientPda = recipientSweep?.onCurve === false;
+  for (const x of bigClaims) events.push({ type: 'fee', t: x.time, label: x.by === 'dev' ? `Dev claimed ${round(x.sol, 2)} SOL of creator fees` : recipientPda ? `Fee recipient program account received ${round(x.sol, 2)} SOL of creator fees` : `Fee recipient claimed ${round(x.sol, 2)} SOL of creator fees`, sig: x.sig });
   const main = groups[0];
   if (main && main.level !== 'weak') {
     if (main.firstFunding != null) events.push({ type: 'funding', t: main.firstFunding, label: `Group funding starts (${main.members.length} wallets)` });
@@ -747,13 +984,16 @@ async function run(mint, { windowHours = 24, window = null, progress = () => {},
   }
   events.sort((a, b) => a.t - b.t);
 
-  const linksOut = links.map(({ kind, level, a, b, sig, slot, t, note, sigs, dest, destSig, bps, shared }) => ({ kind, level, a, b, sig, slot: slot ?? null, t: t ?? null, note, group: nodeGroup.get(a) && nodeGroup.get(a) === nodeGroup.get(b) ? nodeGroup.get(a) : null, ...(sigs && sigs.length > 1 ? { sigs } : {}), ...(dest ? { dest, destSig } : {}), ...(bps != null ? { bps } : {}), ...(shared != null ? { shared } : {}) }));
+  const linksOut = links.map(({ kind, level, a, b, sig, slot, t, note, sigs, dest, destSig, bps, shared, crossToken, otherMint, createOf, origin, sameMoment }) => ({ kind, level, a, b, sig, slot: slot ?? null, t: t ?? null, note, group: nodeGroup.get(a) && nodeGroup.get(a) === nodeGroup.get(b) ? nodeGroup.get(a) : null, ...(sigs && sigs.length > 1 ? { sigs } : {}), ...(dest ? { dest, destSig } : {}), ...(bps != null ? { bps } : {}), ...(shared != null ? { shared } : {}),
+    // a bundle of another token (E1), the transfer found by the token origin read (E3), a bundle that
+    // shows only the same moment (busy, unknown or sniper tipper)
+    ...(crossToken ? { crossToken: true, ...(otherMint ? { otherMint } : {}), ...(createOf ? { createOf } : {}) } : {}), ...(origin ? { origin: true } : {}), ...(sameMoment ? { sameMoment: true } : {}) }));
   // the labels of every address the case names: traders, funders and relays, exits, link ends
   const named = new Set([...L.wallets.keys(), ...(sel.dev ? [sel.dev] : []), ...(feeRecipient ? [feeRecipient] : []), ...feeShares.map(s => s.addr)]);
   for (const f of funding.values()) if (f?.main) { named.add(f.main.source); for (const r of f.main.relays || []) named.add(r.relay); }
   for (const sw of sweeps.values()) for (const o of sw?.outs || []) { named.add(o.to); if (o.dest) named.add(o.dest); }
   for (const l of linksOut) { named.add(l.a); named.add(l.b); if (l.dest) named.add(l.dest); }
-  for (const b of bundleRes.bundles) for (const a of b.tippers || []) named.add(a);
+  for (const b of [...bundleRes.bundles, ...crossRes.bundles]) for (const a of b.tippers || []) named.add(a);
   const labels = labelsFor([...named], allLabels);
   const cliffs = describeCliffs({ cliffs: L.cliffs, groups, funding, traced, labels, links: linksOut, relayers });
   const fall = fallOfCrash(L, { groups, funding, traced, labels, links: linksOut, relayers });
@@ -762,6 +1002,9 @@ async function run(mint, { windowHours = 24, window = null, progress = () => {},
     .sort((a, b) => a.time - b.time || (a.mint < b.mint ? -1 : 1));
   const devLocks = (devSweep?.locks || []).filter(x => x.mint === mint);
   const generatedAt = new Date().toISOString();
+  const earlier = earlierCrashOf(L.series, L.peak?.t);
+  // a wallet added only for its link (role 'linked') was not traced: its funding and exits were not read
+  dataQuality.untracedBursts = untracedBurstsOf(L, w => !!Wl[w] && !(Wl[w].roles?.length === 1 && Wl[w].roles[0] === 'linked'));
   const c = {
     version: CASE_VERSION, mint, source,
     generatedAt,
@@ -773,6 +1016,9 @@ async function run(mint, { windowHours = 24, window = null, progress = () => {},
       bursts: L.bursts.map(b => ({ ...b, sellers: b.sellers.map(s => ({ w: s.w, tok: round(s.tok, 0), sol: round(s.sol, 4), usd: round(s.usd, 2), sigs: s.sigs.slice(0, 3) })) })),
       cliffs, ...(fall ? { fallAfterPeak: fall } : {}), usualSellUsd: round(L.usualSellUsd, 2),
       traders: L.wallets.size, trades: L.rows.length,
+      // all selling in the counted crash events, each second once (see crashTally)
+      crashSol: round(crashTally(L).sol, 4),
+      ...(earlier ? { earlierCrash: earlier } : {}),
     },
     dev: sel.dev ? {
       addr: sel.dev, how: 'create_signer', createSig: creation.sig, createSlot: creation.slot, createT: creation.t,
@@ -789,13 +1035,38 @@ async function run(mint, { windowHours = 24, window = null, progress = () => {},
     groups: groups.map(({ headRef, ...g }) => ({ ...g, returned: g.returned.slice(0, 200) })),
     links: linksOut,
     labels,
-    bundles: bundleRes.bundles,
+    bundles: [...bundleRes.bundles, ...crossRes.bundles],
     snipers,
     delegateSells,
     addressActivity, busyFunders,
     volume, dataQuality, events, wallets: Wl,
     limits,
   };
+  // only when the window starts at the launch: otherwise a seller's buys before the window are not seen;
+  // a labelled bot or service and a gas sponsor found by the cosign checks are left out (C9)
+  // sells moved to their owner after the reads above (delegate and relayed trades, see reattribute) can
+  // make a wallet an overseller that was not read: read those now (their links are not added; the
+  // oversold list gets their source), within the same seller cap
+  if (!linkChecks.skipped && data.launchInWindow && origin.origins.length < ORIGIN_SELLERS && rpcUsed() <= rpcBudget) {
+    const late = originCands(new Set(origin.origins.map(o => o.w)), ORIGIN_SELLERS - origin.origins.length);
+    if (late.length) {
+      const more = await tokenOrigins({ sellers: late, rows: L.rows, mint, isTrader: a => L.wallets.has(a), deps: { tokenAccountOf, accountHistory: (acct, o) => (rpcUsed() > rpcBudget ? Promise.resolve({ txs: [], exhausted: false }) : history(acct, { dir: 'before', sig: o.sig, slot: o.slot, limit: o.limit })) } })
+        .catch(() => ({ origins: [], records: [], failed: 1 }));
+      origin.origins.push(...more.origins);
+      linkChecks.origins = { ...linkChecks.origins, lateSellers: late.length, lateReads: sum(more.origins, o => o.reads), lateFailed: more.failed || 0 };
+    }
+  }
+  const oversold = data.launchInWindow ? oversoldOf({ L, groups, origins: origin.origins, isRelayer, notTrader: w => (!!allLabels[w] && NOT_A_TRADER.has(allLabels[w].kind)) || sponsors.includes(w), roles, supply }) : [];
+  if (oversold.length) c.oversold = oversold;
+  // a read of a seller's token account that stopped before it found where the extra tokens came from
+  const cut = oversold.filter(o => o.source.kind === 'unknown' && o.complete === false);
+  if (cut.length) c.limits.push(`For ${cut.length === 1 ? '1 wallet' : `${cut.length} wallets`} that sold more of the token than ${cut.length === 1 ? 'it' : 'they'} bought, the read of ${cut.length === 1 ? 'its' : 'their'} token account history stopped (up to ${ORIGIN_READS} transactions each) before it found where the extra tokens came from: ${listing(cut.slice(0, 3).map(o => o.addr))}${cut.length > 3 ? ` and ${cut.length - 3} more` : ''}.`);
+  const devTake = devTakeOf(c, { devTraceFailed });
+  if (devTake) c.devTake = devTake;
+  const feeRec = feeRecipientOf(c);
+  if (feeRec) c.feeRecipient = feeRec;
+  const holderRewards = holderRewardsOf(c);
+  if (holderRewards) c.holderRewards = holderRewards;
   c.findings = writeFindings(c);
   c.verdict = verdictFor(c);
   c.limits.push(
@@ -820,6 +1091,7 @@ async function run(mint, { windowHours = 24, window = null, progress = () => {},
     jito: { calls: u.jito.calls, cached: u.jito.cached },
   };
   c.usage.firstRun = firstRunOf(prev, c.usage, generatedAt);
+  c.usage.firstSeen = firstSeenOf(prev, c.usage.firstRun, generatedAt);
   progress('memo', 'Writing the case memo');
   c.memo = await writeMemo(c, { previous: prev?.memo }).catch(e => ({ mode: 'error', text: '', error: safeMessage(e) }));
   if (write) fs.writeFileSync(caseFile(mint), JSON.stringify(c));

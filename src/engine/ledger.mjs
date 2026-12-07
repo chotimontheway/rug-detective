@@ -196,7 +196,7 @@ export function minuteSeries(rows, supply) {
 // sell seconds of a launch, where bots sell into rising prices. Arbitrage rows (see markArbRows) are
 // not sales into the market: they neither make a seller nor add to a burst, and arbRows counts them.
 // value a row from its SOL leg when it has one (anomalous trades can carry odd USD volumes)
-const valueOf = r => (r.sol != null && r.solUsd ? r.sol * r.solUsd : r.usd);
+export const valueOf = r => (r.sol != null && r.solUsd ? r.sol * r.solUsd : r.usd);
 const inLaunchOf = launchT => t => launchT != null && t >= launchT && t < launchT + 600;
 
 // The usual busiest sell seconds: the median of the 100 busiest seconds of selling after the very
@@ -327,7 +327,17 @@ export function minuteCliffs(series, rows, { minFallPct = CLIFF_MIN_FALL_PCT, ma
     if (fallPct >= minFallPct) falls.push({ t: b.t, fromT: a.t, fromMcap: a.mcap, toMcap: b.mcap, fallPct });
   }
   falls.sort((x, y) => y.fallPct - x.fallPct || x.t - y.t);
+  // bought back: as for a burst, 5 to 10 minutes after the minute began the market cap stood at or
+  // above where it was before the fall (the median close of those minutes, or the last close within
+  // 10 minutes when none of them traded)
+  const laterOf = t => {
+    const late = series.filter(b => b.t >= t + 300 && b.t <= t + 600 && b.mcap > 0).map(b => b.mcap);
+    if (late.length) return median(late);
+    const upTo = series.filter(b => b.t > t && b.t <= t + 600 && b.mcap > 0);
+    return upTo.length ? upTo.at(-1).mcap : null;
+  };
   return falls.slice(0, max).map(f => {
+    const mcapLater = laterOf(f.t);
     const end = f.t + 59;
     const act = secondsActivity(rows, f.t, end);
     const bySec = new Map();
@@ -338,6 +348,7 @@ export function minuteCliffs(series, rows, { minFallPct = CLIFF_MIN_FALL_PCT, ma
     const all = bursts.map((b, j) => (b.start <= end && b.end >= f.t ? j : -1)).filter(j => j >= 0);
     return {
       ...f,
+      mcapLater, boughtBack: !!(mcapLater && f.fromMcap && mcapLater >= f.fromMcap),
       afterPeak: peakT == null ? null : f.t >= peakT,
       sellersTotal: act.sellers.length, trades: act.sells.length,
       sol: sum(act.sells, r => r.sol), tok: sum(act.sells, r => r.tok), usd: sum(act.sells, valueOf),
@@ -447,7 +458,56 @@ function sellingOf({ rows, seriesRows, series, peak, supply, launchT }) {
   const dump = bursts.find(b => b.afterPeak && !b.boughtBack) || null;
   const usualUsd = usualSellSecond(rows, { launchT });
   const cliffs = minuteCliffs(series, rows, { ref: usualUsd, peakT: peak.t, bursts });
+  markCrashCliffs(bursts, cliffs, peak.t);
   return { bursts, dump, usualUsd, cliffs };
+}
+
+// A one-minute fall at or after the peak counts as a crash event only when its selling was at least
+// CLIFF_EVENT_SHARE of the SOL of the case's biggest crash event (a counted burst or a cliff at or
+// after the peak): a late minute of a few tenths of a SOL after the crash is a fall of a dead token, not
+// part of the crash. A minute whose fall was bought back (boughtBack, as for a burst) does not set the
+// size of the biggest event: one huge minute that the market bought back does not push a real crash
+// minute after it out of the crash. Each cliff at or after the peak gets crashEvent (true or false) and,
+// when dropped, biggestEventSol (the SOL of that biggest event); a cliff before the peak keeps
+// crashEvent null.
+export const CLIFF_EVENT_SHARE = 0.2;
+export function markCrashCliffs(bursts, cliffs, peakT) {
+  const counted = bursts.filter(b => b.start >= peakT && !b.boughtBack);
+  const after = cliffs.filter(cl => cl.afterPeak !== false && (peakT == null || cl.t >= peakT));
+  const maxSol = Math.max(0, ...counted.map(b => b.sol || 0), ...after.filter(cl => !cl.boughtBack).map(cl => cl.sol || 0));
+  for (const cl of cliffs) {
+    if (!after.includes(cl)) { cl.crashEvent = null; continue; }
+    cl.crashEvent = (cl.sol || 0) >= CLIFF_EVENT_SHARE * maxSol * (1 - 1e-9);
+    if (!cl.crashEvent) cl.biggestEventSol = maxSol;
+  }
+  return cliffs;
+}
+
+// The seconds of selling in the counted crash events, each second once: a cliff covers its minute
+// [t, t + 59], a burst its seconds [start, end]; overlapping or touching spans are merged. Returns the
+// merged spans [{ start, end }] in time order.
+export function mergeSpans(spans) {
+  const xs = spans.filter(s => s && s.end >= s.start).map(s => ({ start: s.start, end: s.end })).sort((a, b) => a.start - b.start || a.end - b.end);
+  const out = [];
+  for (const s of xs) {
+    const last = out.at(-1);
+    if (last && s.start <= last.end + 1) last.end = Math.max(last.end, s.end);
+    else out.push({ ...s });
+  }
+  return out;
+}
+// Net sellers of every merged span (secondsActivity: a wallet that bought back what it sold in a span
+// is no seller there): { spans, sellers: Map(w -> { sol, usd, tok }) } summed over the spans.
+export function spanSellers(rows, spans) {
+  const merged = mergeSpans(spans);
+  const per = new Map();
+  for (const sp of merged) {
+    for (const s of secondsActivity(rows, sp.start, sp.end).sellers) {
+      const e = per.get(s.w) || per.set(s.w, { sol: 0, usd: 0, tok: 0 }).get(s.w);
+      e.sol += s.sol || 0; e.usd += s.usd || 0; e.tok += s.tok || 0;
+    }
+  }
+  return { spans: merged, sellers: per };
 }
 
 // Sells a delegate made out of another wallet's token account count for that wallet (the owner).

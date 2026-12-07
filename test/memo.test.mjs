@@ -435,15 +435,16 @@ test('the template memo of every saved case passes the checker, is short, stands
       assert.doesNotMatch(byId.get('dev_funding').text, /very busy address/, where);
     }
     if (strong && og && c.verdict?.crashed !== false && Number.isFinite(og.numbers?.crashSellerWallets)) {
-      // the lead says how many wallets of the group sold in the crash, also when none did
-      assert.ok(paras[0].includes('of the group sold in the crash.'), `${where}: ${paras[0]}`);
+      // the lead says how many wallets of the group sold in the crash, also when none did, or that none
+      // counts as a crash seller when no fall after the peak met the crash rules (label clause b)
+      assert.ok(paras[0].includes('of the group sold in the crash.') || paras[0].includes('of the group counts as a crash seller.'), `${where}: ${paras[0]}`);
       // the tie sentence never cites a link finding whose kind is only likely for this group
       const why = (og.text.match(/Why this level: (.+?)\.?$/)?.[1] || '').split('; ');
       const tie = m.sentences.find(s => s.text.startsWith('On-chain links between'));
       if (tie && why.some(w => /Jito bundle/.test(w)) && why.filter(w => /Jito bundle/.test(w)).every(w => /\(likely\)$/.test(w)) && byId.get('link_bundle')?.level === 'proven') assert.ok(!tie.cites.includes('link_bundle'), where);
       // creator fees are not said twice: the group's result counts them
       // (unless the first claim came within minutes of the dump)
-      if (/of creator fees/.test(byId.get('group_pnl')?.text || '')) assert.ok(!m.sentences.some(s => s.cites.includes('creator_fees') && !/, (?:\d+ s|(?:[1-9]|10) min) after the dump\b/.test(s.text)), where);
+      if (/of creator fees/.test(byId.get('group_pnl')?.text || '')) assert.ok(!m.sentences.some(s => s.cites.includes('creator_fees') && !/, (?:\d+ s|(?:[1-9]|10) min) after the (?:dump|crash)\b/.test(s.text)), where);
     }
     // a fall before the peak is shown only when the main group sold in it
     for (const s of m.sentences.filter(x => /so it is not the crash/.test(x.text))) assert.match(s.text, /of these sellers belongs? to group G\d+/, `${where}: ${s.text}`);

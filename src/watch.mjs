@@ -11,7 +11,8 @@ import { cg } from './coingecko.mjs';
 import { newContext, withContext } from './engine/context.mjs';
 import { getUsage, safeMessage, seededRandom, median, round, isAddress } from './util.mjs';
 
-const defaultStateFile = path.join(config.dataDir, 'watch.json');
+// WATCH_STATE_FILE keeps the decision log of a test run (or the demo film) out of data/watch.json
+const defaultStateFile = process.env.WATCH_STATE_FILE ? path.resolve(process.env.WATCH_STATE_FILE) : path.join(config.dataDir, 'watch.json');
 // the same file loadCase reads (src/engine/investigate.mjs caseFile), checked without loading the engine
 const hasCaseFile = mint => fs.existsSync(path.join(dirs.cases, mint + '.json'));
 // A token is tried at most twice: an investigation that failed is tried once more on a later run.

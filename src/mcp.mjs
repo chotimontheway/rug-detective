@@ -9,6 +9,7 @@ import { traceFunding } from './engine/trace.mjs';
 import { isAddress } from './util.mjs';
 import { verifyCase } from './seal.mjs';
 import { agentStatus } from './agent.mjs';
+import { derivedNotes, recurringEntry, recurringFor, recurringChips, sortCases, listFacts, investigatedAt, theirGroupText, RECURRING_NOTE } from '../public/lib.js';
 
 const text = t => ({ content: [{ type: 'text', text: t }] });
 const fail = t => ({ content: [{ type: 'text', text: t }], isError: true });
@@ -31,6 +32,39 @@ export function caseSummary(c) {
   return lines.join('\n');
 }
 
+// What the case file says beyond its verdict, and the other saved cases that share its wallets: derived
+// next to the sealed case (public/lib.js), never written into it, so the seal still covers the case.
+export function derivedSummary(c, cases = []) {
+  const lines = [];
+  let notes = [];
+  try { notes = derivedNotes(c); } catch { notes = []; }
+  if (notes.length) lines.push('', 'Notes derived from the case file (not part of the sealed evidence):', ...notes.map(n => `- ${n}`));
+  const entry = recurringEntry(c);
+  const rec = recurringFor(entry, cases.map(recurringEntry).filter(Boolean));
+  const chips = recurringChips(rec);
+  if (chips.length) {
+    lines.push('', `Seen in other saved cases (${RECURRING_NOTE.replace(/\.$/, '').toLowerCase()}):`);
+    for (const x of rec.dev) lines.push(`- also the dev of ${x.symbol || x.name || x.mint} (${x.mint})`);
+    for (const x of rec.devGrouped) lines.push(`- the dev wallet is grouped in ${x.symbol || x.name || x.mint} (${x.mint})${x.group ? `, group ${x.group}` : ''}`);
+    for (const x of rec.groups) lines.push(`- ${x.wallets.length} wallets of group ${x.group} are also ${theirGroupText(x)} (${x.mint}): ${x.wallets.join(', ')}`);
+  }
+  return lines.join('\n');
+}
+// every other saved case, for the index of recurring wallets
+const otherCases = mint => listCases().filter(x => x.mint !== mint).map(x => loadCase(x.mint)).filter(Boolean);
+// the case list in the home grid's order: each item with the facts its card would show (what the verdict's
+// group made orders a group of stamps) and when the case was first investigated
+function orderedCases() {
+  return sortCases(listCases().map(x => {
+    const c = loadCase(x.mint);
+    if (!c) return x;
+    let facts = {};
+    try { facts = listFacts(c); } catch { facts = {}; }
+    return { ...x, facts, investigatedAt: investigatedAt(c) };
+  }));
+}
+const fullSummary = c => caseSummary(c) + derivedSummary(c, otherCases(c.mint));
+
 const server = new McpServer({ name: 'rug-detective', version: '1.0.0' });
 
 server.registerTool('investigate_token', {
@@ -40,21 +74,21 @@ server.registerTool('investigate_token', {
 }, async ({ mint, window_hours, refresh }) => {
   if (!isAddress(mint)) return fail('Not a Solana address.');
   const cached = loadCase(mint);
-  if (cached && !refresh) return text(caseSummary(cached));
+  if (cached && !refresh) return text(fullSummary(cached));
   try {
     const c = await investigate(mint, { windowHours: window_hours || 24, source: 'mcp', progress: (st, m) => console.error(`[${st}] ${m}`) });
-    return text(caseSummary(c));
+    return text(fullSummary(c));
   } catch (e) { return fail(`Investigation failed: ${e.message}`); }
 });
 
 server.registerTool('get_case', {
   title: 'Read a saved case',
-  description: 'Return the saved investigation of a token, if there is one.',
+  description: 'Return the saved investigation of a token, if there is one, with the notes derived from it (what the verdict group made before the peak, other tied groups that stand out, the dev take, coverage) and the other saved cases that share its dev or group wallets.',
   inputSchema: { mint: z.string() },
 }, async ({ mint }) => {
   if (!isAddress(mint)) return fail('Not a Solana address.');
   const c = loadCase(mint);
-  return c ? text(caseSummary(c)) : fail('No saved case for this token. Use investigate_token.');
+  return c ? text(fullSummary(c)) : fail('No saved case for this token. Use investigate_token.');
 });
 
 server.registerTool('verify_case', {
@@ -89,7 +123,7 @@ server.registerTool('list_cases', {
   title: 'List saved cases',
   description: 'All saved investigations with their verdicts.',
   inputSchema: {},
-}, async () => text(listCases().map(c => `${c.mint}  ${c.name} (${c.symbol})  ${c.verdict.label} [${c.verdict.level}]  ${c.generatedAt}`).join('\n') || 'No cases yet.'));
+}, async () => text(sortCases(listCases()).map(c => `${c.mint}  ${c.name} (${c.symbol})  ${c.verdict.label} [${c.verdict.level}]  ${c.generatedAt}`).join('\n') || 'No cases yet.'));
 
 server.registerTool('trace_wallet_funding', {
   title: 'Trace who funded a wallet',

@@ -205,7 +205,7 @@ a.btn.ghost { color: var(--ink); }
 .hc-label { margin: 4px 0 0; font-size: 14px; color: var(--ink-2); line-height: 1.35; text-wrap: balance; }
 /* the short lines under a card's headline: other groups that sold in the crash, the groups of a signal or
    no-group verdict, or a tie's rule */
-.card-note { margin: 2px 0 0; font-size: 13px; line-height: 1.4; color: var(--ink-2); text-wrap: pretty; }
+.card-note { margin: 4px 0 0; font-size: 13px; line-height: 1.4; color: var(--ink-2); text-wrap: pretty; }
 .hc-chart { margin: 14px 0 0; }
 .spark-wrap { width: 100%; min-width: 0; }
 svg .spark-area { fill: var(--s1); opacity: 0.1; }
@@ -256,7 +256,7 @@ svg .spark-area { fill: var(--s1); opacity: 0.1; }
 .cc-name .name { font-weight: 700; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cc-name .sym { font-family: var(--mono); font-size: 12px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cc-label { font-size: 14px; margin: 6px 0 0; text-wrap: balance; }
-.case-card .card-note { margin-top: -2px; }
+.case-card .card-note { margin-top: 2px; }
 .cc-fall { color: var(--ink-2); font-size: 13.5px; margin: 0; }
 .cc-foot { font-size: 12.5px; color: var(--ink-2); margin: auto 0 0; padding-top: 6px; }
 .how { margin-top: 40px; }
@@ -304,6 +304,34 @@ svg .spark-area { fill: var(--s1); opacity: 0.1; }
 .verdict-note.crash-note { color: var(--ink); }
 .verdict-note.stamp-def { font-size: 13px; }
 .verdict-note.tie-def { color: var(--ink); }
+/* what the verdict's group made by selling out before the peak: right under the headline, in ink */
+.verdict-detail.pre-peak .addr { overflow-wrap: anywhere; word-break: break-all; }
+.verdict-note.earner { color: var(--ink); }
+/* a signal's burst line is the key line of its verdict: its lead in ink too */
+.verdict-detail.burst-line .vd-lead { color: var(--ink); font-weight: 600; }
+/* blocks under the verdict: other tied groups, wallets seen in other cases, what the counts may miss */
+.side-summary, .recurring, .coverage { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
+.side-summary h3, .recurring h3, .coverage h3 { font-size: 15px; margin: 0 0 4px; }
+.side-summary .note, .recurring .note { margin: 0 0 8px; font-size: 13px; }
+/* seven short columns: the headings wrap, so the table fits the case header on a wide screen */
+.side-summary thead th { white-space: normal; vertical-align: bottom; overflow-wrap: normal; word-break: normal; }
+.side-summary td.wrap, .side-summary th.wrap { min-width: 120px; max-width: 220px; }
+.side-summary tbody tr:has(.verdict-tag) > * { background: var(--surface-2); }
+.tag.verdict-tag { color: var(--ink); }
+.tag.same-moment { color: var(--likely-text); border-color: rgba(210, 142, 5, 0.4); white-space: normal; }
+/* on a phone the side table becomes one line per group (two classes, so ul.plain does not show it on a desktop) */
+.side-summary .side-list { display: none; margin: 0; font-size: 14px; }
+.side-list li.verdict-row { color: var(--ink); font-weight: 600; }
+details.fold summary { cursor: pointer; }
+details.fold ul { margin-top: 6px; }
+.recurring .note { margin: 6px 0 0; }
+.rec-chips { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 6px 0 0; }
+a.rec-chip { font-family: inherit; font-size: 13px; color: var(--ink); text-decoration: none; }
+a.rec-chip:hover { border-color: var(--focus); }
+.coverage ul { margin: 6px 0 0; font-size: 14px; color: var(--ink-2); }
+.coverage li + li { margin-top: 6px; }
+.coverage .addr, .verdict-note .addr, .tile-note .addr { overflow-wrap: anywhere; word-break: break-all; }
+.tile-note { color: var(--ink-2); font-size: 12.5px; margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
 .vd-lead { color: var(--ink-2); }
 .case-meta { list-style: none; padding: 0; margin: 16px 0 0; display: flex; flex-wrap: wrap; gap: 6px 22px; color: var(--ink-2); font-size: 13.5px; }
 .case-meta li { position: relative; }
@@ -317,7 +345,8 @@ svg .spark-area { fill: var(--s1); opacity: 0.1; }
 .tile { display: flex; flex-direction: column; gap: 4px; padding: 16px 18px; }
 .tile-k { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; color: var(--ink-2); font-size: 13px; }
 .tile-v { font-size: 28px; font-weight: 780; letter-spacing: -0.015em; line-height: 1.15; }
-.tile-pre { font-size: 15px; font-weight: 650; letter-spacing: 0; color: var(--ink-2); }
+/* "up to", "at least" or "about" on its own line above the amount, so the amount never splits from its unit */
+.tile-pre { display: block; font-size: 15px; font-weight: 650; letter-spacing: 0; color: var(--ink-2); }
 .tile-s { color: var(--ink-2); font-size: 12.5px; }
 .chart-card { padding: 16px 18px 14px; }
 .attribution { font-size: 12.5px; color: var(--ink-2); margin: 10px 0 0; }
@@ -705,6 +734,10 @@ ul.plain li::before { content: ""; position: absolute; left: 0; top: 0.62em; wid
   .chart-bar { justify-content: flex-start; }
   .site-foot { padding: 22px 0 30px; }
   .foot-inner { padding: 0 14px; }
+}
+@media (max-width: 560px) {
+  .side-summary .side-table { display: none; }
+  .side-summary .side-list { display: grid; }
 }
 @media (max-width: 380px) {
   .tiles { grid-template-columns: minmax(0, 1fr); }

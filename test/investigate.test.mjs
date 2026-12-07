@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { firstRunOf, loadCase, CASE_VERSION } from '../src/engine/investigate.mjs';
+import { firstRunOf, firstSeenOf, loadCase, CASE_VERSION } from '../src/engine/investigate.mjs';
+import { investigatedAt } from '../public/lib.js';
 
 const usage = (rpc, cached, o = {}) => ({ coingeckoCalls: 30, rpcCalls: rpc, heliusCredits: rpc * 10, seconds: 200, rpcMode: 'helius', cached: { cg: 0, rpc: cached }, ...o });
 
@@ -183,4 +184,14 @@ test('OpenFile: a crash with no lasting burst and no cliff after the peak is des
   assert.equal(fallOfCrash({ ...L, drawdownPct: 60 }, { groups }), null);
   // a burst after the peak that was bought back does not stop it
   assert.ok(fallOfCrash({ ...L, bursts: [{ start: 1100, afterPeak: true, boughtBack: true }] }, { groups, funding: new Map(), traced: new Set() }));
+});
+
+test('firstSeen is kept across re-runs and the page dates a case by it', () => {
+  assert.equal(firstSeenOf({ usage: { firstSeen: '2026-12-03T08:51:10.784Z' }, generatedAt: '2026-12-06T12:00:00Z' }, null, '2026-12-07T00:00:00Z'), '2026-12-03T08:51:10.784Z');
+  assert.equal(firstSeenOf({ usage: { firstRun: { generatedAt: '2026-12-04T14:10:25Z' } }, generatedAt: '2026-12-06T12:00:00Z' }, { generatedAt: '2026-12-04T14:10:25Z' }, 'now'), '2026-12-04T14:10:25Z');
+  assert.equal(firstSeenOf({ usage: {}, generatedAt: '2026-12-06T12:00:00Z' }, null, '2026-12-07T00:00:00Z'), '2026-12-06T12:00:00Z');
+  assert.equal(firstSeenOf(null, null, '2026-12-07T00:00:00Z'), '2026-12-07T00:00:00Z');
+  const c = { generatedAt: '2026-12-07T01:00:00Z', usage: { firstSeen: '2026-12-03T08:51:10Z', firstRun: null } };
+  assert.equal(investigatedAt(c), Date.parse('2026-12-03T08:51:10Z') / 1000);
+  assert.equal(investigatedAt({ generatedAt: '2026-12-07T01:00:00Z', usage: { firstRun: { generatedAt: '2026-12-04T00:00:00Z' } } }), Date.parse('2026-12-04T00:00:00Z') / 1000);
 });

@@ -15,7 +15,7 @@
 //   nobody, except through the round trip, which holds whatever the source is.
 // A group is proven when proven ties alone connect all its members, likely when proven and likely
 // ties do, weak when only a shared ordinary funder does (weak ties never attach to a stronger group).
-import { holdingsAt, holdingsAtMigration, peakCombinedHolding } from './ledger.mjs';
+import { holdingsAt, holdingsAtMigration, peakCombinedHolding, mergeSpans, valueOf } from './ledger.mjs';
 import { wilson, sum, median, round } from '../util.mjs';
 import { fmtN, fmtSol, fmtPct, fmtUsd, fmtSolSum, solSumDigits, dur, stamper } from './format.mjs';
 
@@ -29,7 +29,10 @@ export const LAUNCH_SHARE_MIN = 10;
 export const CRASH_SELL_MIN_SOL = 0.1;
 export const CRASH_SELL_MIN_USD = 20;
 // the rule in words, beside every count of a group's crash sellers
-export const CRASH_SELLER_RULE = `A wallet counts as a crash seller when it sold ${CRASH_SELL_MIN_SOL} SOL or $${CRASH_SELL_MIN_USD} or more at or after the peak, either in a burst of selling that was not bought back or in a one-minute fall of 30% or more among the 3 steepest of the window.`;
+// (B2: a one-minute fall counts only when its selling was at least 20% of the SOL of the crash's biggest
+// fall; B3: a wallet whose tokens another wallet of its group sold in the crash counts too)
+export const CLIFF_EVENT_PCT = 20;
+export const CRASH_SELLER_RULE = `A wallet counts as a crash seller when it sold ${CRASH_SELL_MIN_SOL} SOL or $${CRASH_SELL_MIN_USD} or more at or after the peak, either in a burst of selling that was not bought back or in a one-minute fall of 30% or more among the 3 steepest of the window that sold at least ${CLIFF_EVENT_PCT}% of the SOL of the crash's biggest fall, or when a wallet of its group sold that much of the tokens it sent there in such a fall.`;
 // "Coordinated rug" needs the dev's group to have sold at least this share of the selling in one of the
 // crash's falls (a member that sold a few tenths of a SOL into a crash of many sellers did not make it)
 export const CRASH_SHARE_MIN = 10;
@@ -48,8 +51,13 @@ class DSU {
 // is the share of the latest 100 the address signed, and the rule asks that its own transactions keep
 // that pace (n x ownShare transactions in spanSec seconds, at least 1,000 per 6 hours). An address
 // most of whose transactions are other wallets' (spam sent to it, bots naming it) is not busy.
-export const busyActivity = act => !!(act && act.n >= 1000 && act.spanSec != null && act.spanSec < 6 * 3600 &&
+// Hardened (E6): only its own transactions that moved value beyond the fee count (valueShare, the share
+// of its own latest transactions that did; see movesValue in solana.mjs), so a key that sends
+// thousands of empty transactions to look like a service is not busy. busyLoose is the rule before
+// that test: a link kept only because of it is likely, never proven.
+export const busyLoose = act => !!(act && act.n >= 1000 && act.spanSec != null && act.spanSec < 6 * 3600 &&
   (act.ownShare == null || act.n * act.ownShare * 6 * 3600 >= 1000 * act.spanSec));
+export const busyActivity = act => busyLoose(act) && (act.valueShare == null || act.n * (act.ownShare ?? 1) * act.valueShare * 6 * 3600 >= 1000 * act.spanSec);
 // An exit address is busy by all its transactions, signed or not: a pool's vault or an exchange's
 // deposit address takes SOL from everyone and never signs, so its own share says nothing.
 export const busyAll = act => !!(act && act.n >= 1000 && act.spanSec != null && act.spanSec < 6 * 3600);
@@ -293,23 +301,247 @@ const LINK_WHY = {
 // or more in a burst at or after the peak that was not bought back, or in a one-minute fall at or after
 // the peak; exclude(w): wallets whose sells are not their own (a relayer that sends other people's).
 export const bigSell = x => (x.sol || 0) >= CRASH_SELL_MIN_SOL || (x.usd || 0) >= CRASH_SELL_MIN_USD;
-const crashEvents = L => [
-  ...(L.bursts || []).filter(b => b.afterPeak !== false && b.start >= (L.peak?.t ?? -Infinity) && !b.boughtBack),
-  ...(L.cliffs || []).filter(cl => cl.afterPeak !== false),
-];
+// The counted crash events: bursts at or after the peak that were not bought back, and one-minute falls
+// at or after the peak that the cliff floor keeps (crashEvent, see markCrashCliffs in ledger.mjs: a
+// minute whose selling was under 20% of the SOL of the biggest crash event came after the crash). Each
+// carries its kind, the id of its finding (dump_i, cliff_i), its start and the last second it covers.
+export function crashEventList(L) {
+  const peakT = L.peak?.t ?? -Infinity;
+  return [
+    ...(L.bursts || []).map((b, i) => ({ ev: b, kind: 'burst', id: 'dump_' + i, t: b.start, end: b.end ?? b.start }))
+      .filter(x => x.ev.afterPeak !== false && x.ev.start >= peakT && !x.ev.boughtBack),
+    ...(L.cliffs || []).map((cl, i) => ({ ev: cl, kind: 'cliff', id: 'cliff_' + i, t: cl.t, end: cl.t + 59 }))
+      .filter(x => x.ev.afterPeak !== false && x.ev.crashEvent !== false),
+  ];
+}
+const crashEvents = L => crashEventList(L).map(x => x.ev);
 export function crashSellersOf(L, set, { exclude = () => false } = {}) {
   const crash = new Set();
   for (const ev of crashEvents(L)) for (const x of ev.sellers) if (set.has(x.w) && !exclude(x.w) && bigSell(x)) crash.add(x.w);
   return crash;
 }
 // The largest share of the SOL sold in one fall of the crash that the set's wallets sold (percent).
-export function crashShareOf(L, set, { exclude = () => false } = {}) {
-  let best = 0;
-  for (const ev of crashEvents(L)) {
-    const tot = sum(ev.sellers, x => x.sol || 0);
-    if (tot > 0) best = Math.max(best, sum(ev.sellers.filter(x => set.has(x.w) && !exclude(x.w)), x => x.sol || 0) / tot * 100);
+export function crashShareOf(L, set, opts = {}) {
+  return crashMaxFallOf(L, set, opts)?.pct ?? 0;
+}
+// The fall of the crash in which the set's wallets sold the largest share of the SOL: { pct, sol (all
+// SOL sold in it), groupSol (the set's), t, kind ('burst' or 'cliff'), id (its finding) }; the first
+// such fall when two share the largest. null when the set sold nothing in any counted fall.
+export function crashMaxFallOf(L, set, { exclude = () => false } = {}) {
+  let best = null;
+  for (const x of crashEventList(L)) {
+    const tot = sum(x.ev.sellers, s => s.sol || 0);
+    if (!(tot > 0)) continue;
+    const mine = sum(x.ev.sellers.filter(s => set.has(s.w) && !exclude(s.w)), s => s.sol || 0);
+    const pct = mine / tot * 100;
+    if (mine > 0 && (!best || pct > best.pct)) best = { pct, sol: tot, groupSol: mine, t: x.t, kind: x.kind, id: x.id };
   }
   return best;
+}
+// All selling in the counted crash events, each sell row once: a sell row counts when its second lies
+// in a counted event (a burst's seconds [start, end], a cliff's minute [t, t + 59]) that lists its
+// wallet as a seller, so the SOL agrees with crashSellersOf and crashMaxFallOf (a wallet that is a net
+// seller of one event and bought back over a wider one still counts there). A row in two events (a
+// burst inside a counted cliff minute) counts once. { spans (the merged seconds of the events),
+// sellers: Map(w -> { sol, usd, tok }), sol, events, rows (the counted sell rows) }.
+const tallyCache = new WeakMap();
+export function crashTally(L) {
+  const key = Array.isArray(L.bursts) ? L.bursts : null;
+  const hit = key && tallyCache.get(key);
+  if (hit && hit.cliffs === L.cliffs && hit.rows === L.rows) return hit.v;
+  const evs = crashEventList(L);
+  const spans = mergeSpans(evs.map(x => ({ start: x.t, end: x.end })));
+  const sets = evs.map(x => ({ start: x.t, end: x.end, ws: new Set((x.ev.sellers || []).map(s => s.w)) }));
+  const sellers = new Map(), counted = [];
+  for (const r of L.rows || []) {
+    if (r.side !== 'sell' || r.arb) continue;
+    if (!sets.some(e => r.t >= e.start && r.t <= e.end && e.ws.has(r.w))) continue;
+    const e = sellers.get(r.w) || sellers.set(r.w, { sol: 0, usd: 0, tok: 0 }).get(r.w);
+    e.sol += r.sol || 0; e.usd += valueOf(r); e.tok += r.tok || 0;
+    counted.push(r);
+  }
+  const v = { spans, sellers, sol: sum([...sellers.values()], s => s.sol), events: evs, rows: counted };
+  if (key) tallyCache.set(key, { cliffs: L.cliffs, rows: L.rows, v });
+  return v;
+}
+// Token funnels: a member whose tokens another member of the group sold in a counted crash event
+// counts as a crash seller when its share of those sales is worth CRASH_SELL_MIN_SOL or
+// CRASH_SELL_MIN_USD or more. The tokens are followed through the group in time order: each member
+// holds tokens it bought itself and tokens that came to it by plain transfers (token_transfer links,
+// each transfer at its own time); a transfer passes on a pro rata share of everything the sender held,
+// and what it sent beyond what it held (tokens that reached it by a road not seen) counts as the
+// sender's own. A sale takes a pro rata share of everything the seller held. A crash sale (a sell row
+// that crashTally counts) credits every member the sold tokens passed through on their way to the
+// seller (in A -> B -> C, both A and B when C sells). Transfers after the sale, and tokens the
+// receiver bought or got from elsewhere, take no share. Returns [{ from, to, tokens (the sender's
+// tokens sold in the crash by to), sol, usd (their share of the crash sale), sig (the sender's first
+// transfer on that road) }], one per sender and receiver.
+export function funnelsOf(L, memberSet, crash, links, { exclude = () => false, sources = links } = {}) {
+  const tally = crashTally(L);
+  const crashRow = new Set(tally.rows);
+  const xfers = [], seen = new Set();
+  for (const l of [...links, ...sources]) {
+    if (l.kind !== 'token_transfer' || l.a === l.b || !(memberSet.has(l.a) || memberSet.has(l.b))) continue;
+    const list = Array.isArray(l.transfers) && l.transfers.length ? l.transfers : [{ tok: l.tok, t: l.t, sig: l.sig }];
+    for (const x of list) {
+      if (!(x.tok > 0)) continue;
+      const k = `${l.a}|${l.b}|${x.sig}|${x.t}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      xfers.push({ t: x.t ?? -Infinity, a: l.a, b: l.b, tok: x.tok, sig: x.sig ?? l.sig });
+    }
+  }
+  if (!xfers.length) return [];
+  // events in time order; in one second, trades come before transfers (a transfer has no slot order)
+  const evs = [];
+  for (const r of L.rows || []) if (memberSet.has(r.w) && !r.arb && r.tok > 0) evs.push({ t: r.t, o: 0, r });
+  for (const x of xfers) evs.push({ t: x.t, o: 1, x });
+  evs.sort((p, q) => p.t - q.t || p.o - q.o);
+  // holdings: w -> Map(road -> { tok, road: [{ w, sig }] }); a road lists the members the tokens left
+  const hold = new Map();
+  const H = w => hold.get(w) || hold.set(w, new Map()).get(w);
+  const total = h => { let n = 0; for (const c of h.values()) n += c.tok; return n; };
+  const add = (h, road, tok) => {
+    const k = road.map(x => x.w).join('>');
+    const c = h.get(k);
+    if (c) c.tok += tok; else h.set(k, { tok, road });
+  };
+  const take = (w, tok) => {
+    const h = H(w), have = total(h);
+    if (!(have > 0)) return [];
+    const f = Math.min(1, tok / have);
+    const out = [];
+    for (const [k, c] of h) {
+      const part = c.tok * f;
+      if (part > 0) out.push({ tok: part, road: c.road });
+      c.tok -= part;
+      if (c.tok <= 1e-9 * (have || 1)) h.delete(k);
+    }
+    return out;
+  };
+  const credit = new Map();
+  for (const e of evs) {
+    if (e.r) {
+      const r = e.r;
+      if (r.side === 'buy') { add(H(r.w), [], r.tok); continue; }
+      const parts = take(r.w, r.tok);
+      if (!crashRow.has(r) || exclude(r.w)) continue;
+      for (const p of parts) {
+        const sol = (r.sol || 0) * p.tok / r.tok, usd = valueOf(r) * p.tok / r.tok;
+        for (const hop of p.road) {
+          if (hop.w === r.w || exclude(hop.w) || !memberSet.has(hop.w)) continue;
+          const k = `${hop.w}|${r.w}`;
+          const c = credit.get(k) || credit.set(k, { from: hop.w, to: r.w, tokens: 0, sol: 0, usd: 0, sig: hop.sig }).get(k);
+          c.tokens += p.tok; c.sol += sol; c.usd += usd;
+        }
+      }
+      continue;
+    }
+    const x = e.x;
+    const have = memberSet.has(x.a) ? total(H(x.a)) : 0;
+    const parts = memberSet.has(x.a) ? take(x.a, x.tok) : [];
+    if (!memberSet.has(x.b)) continue;
+    const hop = memberSet.has(x.a) ? [{ w: x.a, sig: x.sig }] : [];
+    for (const p of parts) add(H(x.b), [...p.road, ...hop], p.tok);
+    const extra = x.tok - Math.min(x.tok, Math.max(0, have));
+    if (extra > 0) add(H(x.b), hop, extra);
+  }
+  const out = [...credit.values()].filter(f => crash.has(f.to) && bigSell(f));
+  return out.sort((a, b) => b.sol - a.sol || cmp(a.from, b.from) || cmp(a.to, b.to));
+}
+// What a set of wallets did before the peak (market.peak.t, the start of the peak minute), from their
+// own trades: sellers (any sell before the peak), soldOut (see below), the SOL the soldOut wallets
+// spent and received on their trades of this token in the window, the share of the supply all of them
+// sold before the peak (gross: tokens bought back and sold again count each time, so it can pass
+// 100%), and the latest sell before the peak among the soldOut wallets.
+// A wallet is sold out ('own') when its last sell in the window came before the peak and at the peak it
+// held under 1% of the most it held before then, counting its trades and the plain transfers between
+// the group's wallets (links: token_transfer links, each transfer at its time). A wallet that sold more
+// than it ever got that way (a balance below 0: tokens reached it by a road not seen) is not sold out
+// on its own. Tokens can also move inside a group without a transfer (one signer buying for several
+// wallets, which the trade feed books on the signer), so a wallet whose last sell came before the peak
+// also counts as sold out ('group') when the group's wallets together held under 1% of the most they
+// held together, and every member below 0 is tied to another member by a cosign or token_transfer link
+// (its tokens came from inside the group). A member whose tokens another member sold in the crash
+// (funnelFrom, see funnelsOf) is never sold out before the peak. soldOutWallets[].by is 'own' or
+// 'group'. transferIn: the tokens that came to the sold out wallets by transfer from members that are
+// not sold out, and transferCostSol, what those senders paid for them at their average buy price
+// (the net on trades does not subtract it).
+export const SOLD_OUT_SHARE = 0.01;
+export function prePeakOf(L, members, { links = [], funnelFrom = [] } = {}) {
+  const peakT = L.peak?.t;
+  if (peakT == null) return null;
+  const set = new Set(members);
+  const noOut = new Set(funnelFrom);
+  const bal = new Map(), top = new Map(), lastPre = new Map(), sold = new Set();
+  let tokSold = 0, gBal = 0, gTop = 0;
+  const evs = [];
+  for (const r of L.rows || []) if (set.has(r.w) && r.t < peakT) evs.push({ t: r.t, o: 0, r });
+  const fed = new Set(), seen = new Set(), xin = [];
+  for (const l of links) {
+    if (!set.has(l.a) || !set.has(l.b) || l.a === l.b) continue;
+    if (l.kind === 'cosign' || l.kind === 'token_transfer') { fed.add(l.a); fed.add(l.b); }
+    if (l.kind !== 'token_transfer') continue;
+    const list = Array.isArray(l.transfers) && l.transfers.length ? l.transfers : [{ tok: l.tok, t: l.t, sig: l.sig }];
+    for (const x of list) {
+      const k = `${l.a}|${l.b}|${x.sig}|${x.t}`;
+      if (!(x.tok > 0) || x.t == null || !(x.t < peakT) || seen.has(k)) continue;
+      seen.add(k);
+      evs.push({ t: x.t, o: 1, x: { a: l.a, b: l.b, tok: x.tok } });
+      xin.push({ a: l.a, b: l.b, tok: x.tok });
+    }
+  }
+  evs.sort((p, q) => p.t - q.t || p.o - q.o);
+  const move = (w, d) => {
+    const b = (bal.get(w) || 0) + d;
+    bal.set(w, b);
+    if (b > (top.get(w) || 0)) top.set(w, b);
+  };
+  for (const e of evs) {
+    if (e.x) { move(e.x.a, -e.x.tok); move(e.x.b, e.x.tok); continue; }
+    const r = e.r;
+    const d = r.side === 'buy' ? r.tok : -r.tok;
+    move(r.w, d);
+    gBal += d;
+    if (gBal > gTop) gTop = gBal;
+    if (r.side === 'sell') {
+      sold.add(r.w); tokSold += r.tok;
+      const p = lastPre.get(r.w);
+      if (!p || r.t > p.t || (r.t === p.t && (r.slot ?? 0) >= (p.slot ?? 0))) lastPre.set(r.w, { t: r.t, sig: r.sig, slot: r.slot });
+    }
+  }
+  const under = (b, hi) => b < SOLD_OUT_SHARE * hi || b <= 0;
+  // below 0 by more than rounding: the wallet sold tokens that reached it by a road not seen
+  const negative = w => (bal.get(w) || 0) < -SOLD_OUT_SHARE * Math.max(top.get(w) || 0, L.wallets?.get(w)?.tokOut || 0);
+  const groupOut = members.length > 1 && under(gBal, gTop) && members.every(w => !negative(w) || fed.has(w));
+  const by = new Map();
+  const soldOut = members.filter(w => {
+    const ws = L.wallets?.get(w);
+    const last = ws?.lastSell;
+    if (noOut.has(w) || !sold.has(w) || !last || !(last.t < peakT)) return false;
+    if (!negative(w) && under(bal.get(w) || 0, top.get(w) || 0)) { by.set(w, 'own'); return true; }
+    if (groupOut) { by.set(w, 'group'); return true; }
+    return false;
+  });
+  const S = soldOut.map(w => L.wallets.get(w)).filter(Boolean);
+  const solIn = sum(S, s => s.solIn || 0), solOut = sum(S, s => s.solOut || 0);
+  const lasts = soldOut.map(w => lastPre.get(w)).filter(Boolean).sort((a, b) => b.t - a.t || (b.slot ?? 0) - (a.slot ?? 0));
+  const outSet = new Set(soldOut);
+  let transferIn = 0, transferCostSol = 0;
+  for (const x of xin) {
+    if (!outSet.has(x.b) || outSet.has(x.a)) continue;
+    transferIn += x.tok;
+    const ws = L.wallets?.get(x.a);
+    if (ws?.tokIn > 0) transferCostSol += x.tok * (ws.solIn || 0) / ws.tokIn;
+  }
+  return {
+    members: members.length, sellers: sold.size, soldOut: soldOut.length,
+    solIn: round(solIn, 4), solOut: round(solOut, 4), netSol: round(solOut - solIn, 4),
+    tokPct: round(tokSold / (L.supply || 1e9) * 100, 2),
+    lastSellT: lasts[0]?.t ?? null, lastSellSig: lasts[0]?.sig ?? null,
+    soldOutWallets: soldOut.map(w => ({ w, t: lastPre.get(w)?.t ?? null, sig: lastPre.get(w)?.sig ?? null, by: by.get(w) })),
+    ...(transferIn > 0 ? { transferIn: round(transferIn, 0), transferCostSol: round(transferCostSol, 4) } : {}),
+  };
 }
 
 function describeGroup(g, { roles, eff, stars, goodLinks, act, L, launchT, devFeeClaims, feeShareClaims = [], returnOf, notOwn = () => false }) {
@@ -318,6 +550,7 @@ function describeGroup(g, { roles, eff, stars, goodLinks, act, L, launchT, devFe
   const memberSet = new Set(members);
   const groupStars = stars.filter(st => nodeSet.has(st.S) && st.cand.some(w => memberSet.has(w)) && (g.level === 'weak' ? st.level === 'weak' : st.level !== 'weak'));
   const glinks = goodLinks.filter(l => nodeSet.has(l.a) && nodeSet.has(l.b));
+  const sameMomentOnly = !groupStars.length && glinks.length > 0 && glinks.every(l => l.sameMoment === true);
   const linkCount = Object.fromEntries(LINK_KINDS.map(k => [k, glinks.filter(l => l.kind === k).length]));
   for (const l of glinks) if (!(l.kind in linkCount)) linkCount[l.kind] = (linkCount[l.kind] || 0) + 1;
   // the links with both ends among the members ("links between them"); the others tie a member to an
@@ -419,7 +652,22 @@ function describeGroup(g, { roles, eff, stars, goodLinks, act, L, launchT, devFe
   // bought back, or in a one-minute fall at or after the peak (every net seller of that minute, as the
   // cliff findings count them)
   const crash = crashSellersOf(L, memberSet, { exclude: notOwn });
-  const crashShare = crashShareOf(L, memberSet, { exclude: notOwn });
+  // members whose tokens a member sold in the crash (funnels) count as crash sellers too; a member that
+  // sold in the crash itself is counted already and is not listed as a funnel
+  const funnel = funnelsOf(L, memberSet, crash, glinks, { exclude: notOwn, sources: goodLinks }).filter(f => !crash.has(f.from));
+  for (const f of funnel) crash.add(f.from);
+  const maxFall = crashMaxFallOf(L, memberSet, { exclude: notOwn });
+  const crashShare = maxFall?.pct ?? 0;
+  const tally = crashTally(L);
+  const crashSol = sum(members.filter(w => !notOwn(w)), w => tally.sellers.get(w)?.sol || 0);
+  // a member whose tokens were sold in the crash is no pre-peak exit; the other members' net on their
+  // trades is kept for the finding (the group's whole net)
+  const prePeak = prePeakOf(L, members, { links: glinks, funnelFrom: funnel.map(f => f.from) });
+  if (prePeak && prePeak.soldOut > 0 && prePeak.soldOut < members.length) {
+    const outSet = new Set(prePeak.soldOutWallets.map(x => x.w));
+    const rest = members.filter(w => !outSet.has(w)).map(w => L.wallets?.get(w)).filter(Boolean);
+    prePeak.restNetSol = round(sum(rest, s => (s.solOut || 0) - (s.solIn || 0)), 4);
+  }
   const peakEarlyPct = peakEarly.tok / supply * 100;
   const material = devIn || crash.size >= CRASH_SELLERS_MIN || peakEarlyPct >= LAUNCH_SHARE_MIN;
   const devFeeSol = devIn ? sum(devFeeClaims, c => c.sol) : 0, shareFeeSol = devIn ? sum(feeShareClaims, c => c.sol) : 0;
@@ -430,6 +678,15 @@ function describeGroup(g, { roles, eff, stars, goodLinks, act, L, launchT, devFe
   return {
     head, headKind, headRef, headActivity, headBusy, level: g.level, why,
     members, material, crashSellers: crash.size, crashSharePct: crashShare,
+    // every tie of the group is a bundle that a busy or unknown tipper or a launch sniper may have put
+    // together around other people's transactions, and no funding source joins it: it shows only that
+    // its transactions were sent at the same moment
+    ...(sameMomentOnly ? { sameMomentOnly: true } : {}),
+    crashSol: round(crashSol, 4),
+    crashShareAllPct: tally.sol > 0 ? round(crashSol / tally.sol * 100, 2) : null,
+    crashMaxFall: maxFall ? { pct: round(maxFall.pct, 2), sol: round(maxFall.sol, 4), groupSol: round(maxFall.groupSol, 4), t: maxFall.t, kind: maxFall.kind, id: maxFall.id } : null,
+    funnel: funnel.map(f => ({ from: f.from, to: f.to, tokens: round(f.tokens, 0), sol: round(f.sol, 4), sig: f.sig })),
+    ...(prePeak ? { prePeak } : {}),
     addresses: g.nodes.slice().sort(cmp),
     roleCount, devIn,
     links: linkCount, memberLinks: memberLinkCount,
@@ -570,6 +827,14 @@ function linkStageGaps(dq, { strict = false } = {}) {
 const plural = (n, one, many = one + 's') => `${fmtN(n)} ${n === 1 ? one : many}`;
 const sentence = s => s.charAt(0).toUpperCase() + s.slice(1);
 const listing = xs => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
+// A group's token funnels in words, one clause per receiver: "the tokens of 3 wallets were sold in the
+// crash by <receiver>" (the receiver's own and those of the members that sent it tokens).
+function funnelClauses(g) {
+  const by = new Map();
+  for (const f of g?.funnel || []) (by.get(f.to) || by.set(f.to, new Set()).get(f.to)).add(f.from);
+  return [...by.entries()].map(([to, from]) => `the tokens of ${fmtN(from.size)} ${from.size === 1 ? 'wallet were' : 'wallets were'} sold in the crash by ${to}`);
+}
+const funnelText = g => { const xs = funnelClauses(g); return xs.length ? ` ${sentence(xs.join('; '))}.` : ''; };
 
 // how each kind of link is named in a finding
 const LINK_TEXT = {
@@ -633,7 +898,8 @@ export function describeCliffs({ cliffs = [], groups = [], funding = new Map(), 
     const tieGroup = [...inGroup.values()].filter(x => x.n >= 2).sort((a, b) => LEVEL_RANK[b.g.level] - LEVEL_RANK[a.g.level] || b.n - a.n || cmp(a.g.id, b.g.id))[0] || null;
     const sellerSet = new Set(cl.sellers.map(s => s.w));
     const tieLinks = links.filter(l => sellerSet.has(l.a) && sellerSet.has(l.b) && (l.level === 'proven' || l.level === 'likely'));
-    const level = tieGroup ? tieGroup.g.level : tieLinks.length ? (tieLinks.some(l => l.level === 'proven') ? 'proven' : 'likely') : 'info';
+    // a minute after the crash (under the cliff floor) is a measurement, not evidence
+    const level = cl.crashEvent === false ? 'info' : tieGroup ? tieGroup.g.level : tieLinks.length ? (tieLinks.some(l => l.level === 'proven') ? 'proven' : 'likely') : 'info';
     // the summary: which groups the biggest sellers belong to, and what the traces found for them
     const topGroups = new Map();
     for (const s of top) { const g = strongOf(s.w); if (g) topGroups.set(g.id, (topGroups.get(g.id) || 0) + 1); }
@@ -647,6 +913,8 @@ export function describeCliffs({ cliffs = [], groups = [], funding = new Map(), 
     const trace = !n ? '' : `${tracedText(tr.length, n)}${tr.length ? `, ${fundingText(found.length, tr.length)}` : ''}`;
     return {
       t: cl.t, fromT: cl.fromT, fromMcap: round(cl.fromMcap, 0), toMcap: round(cl.toMcap, 0), fallPct: round(cl.fallPct, 2), afterPeak: cl.afterPeak,
+      ...(cl.crashEvent != null ? { crashEvent: cl.crashEvent } : {}),
+      ...(cl.crashEvent === false && cl.biggestEventSol != null ? { biggestEventSol: round(cl.biggestEventSol, 4) } : {}),
       sellers: top,
       sellersTotal: cl.sellersTotal, trades: cl.trades, sol: round(cl.sol, 4), tok: round(cl.tok, 0), usd: round(cl.usd, 2),
       buyers: cl.buyers, buySol: round(cl.buySol, 4), roundTrips: cl.roundTrips,
@@ -707,6 +975,93 @@ export function devVaultMix(c) {
   const others = lastT == null ? 0 : (dev?.launches || []).filter(x => x.mint !== c.mint && x.time != null && x.time <= lastT).length;
   const complete = !!dev?.launchesRead?.complete;
   return { others, complete, mixed: others > 0 || !complete };
+}
+
+// An earlier crash: the deepest fall of the one-minute closes from a running high before the peak
+// (bars with t < peak.t), when it was EARLIER_CRASH_PCT or more. series: [{ t, mcap }]. Returns
+// { fallPct, highT, highUsd, lowT, lowUsd } or null.
+export const EARLIER_CRASH_PCT = 80;
+export function earlierCrashOf(series, peakT) {
+  let hi = null, best = null;
+  for (const b of series || []) {
+    if (peakT == null || b.t >= peakT) break;
+    // a close of 0 is a gap or a bad print, not a market cap
+    if (!(b.mcap > 0)) continue;
+    if (!hi || b.mcap > hi.mcap) { hi = b; continue; }
+    const fall = hi.mcap > 0 ? (1 - b.mcap / hi.mcap) * 100 : 0;
+    if (!best || fall > best.fallPct) best = { fallPct: fall, highT: hi.t, highUsd: hi.mcap, lowT: b.t, lowUsd: b.mcap };
+  }
+  if (!best || best.fallPct < EARLIER_CRASH_PCT) return null;
+  return { fallPct: round(best.fallPct, 2), highT: best.highT, highUsd: round(best.highUsd, 0), lowT: best.lowT, lowUsd: round(best.lowUsd, 0) };
+}
+// Counted crash bursts in which sellers that were not traced made UNTRACED_BURST_PCT or more of the SOL:
+// [{ id, t, sol, untracedSol, pct, topUntraced: { w, sol } }].
+export const UNTRACED_BURST_PCT = 25;
+export function untracedBurstsOf(L, isTraced) {
+  const out = [];
+  for (const x of crashEventList(L)) {
+    if (x.kind !== 'burst') continue;
+    const tot = sum(x.ev.sellers, s => s.sol || 0);
+    const un = x.ev.sellers.filter(s => !isTraced(s.w));
+    const unSol = sum(un, s => s.sol || 0);
+    if (!(tot > 0) || unSol / tot * 100 < UNTRACED_BURST_PCT) continue;
+    const top = un.slice().sort((a, b) => (b.sol || 0) - (a.sol || 0) || cmp(a.w, b.w))[0];
+    out.push({ id: x.id, t: x.t, sol: round(tot, 4), untracedSol: round(unSol, 4), pct: round(unSol / tot * 100, 2), topUntraced: top ? { w: top.w, sol: round(top.sol || 0, 4) } : null });
+  }
+  return out;
+}
+// What the dev took from this token: its own trading net, its creator fee claims (none when the dev named
+// other addresses to receive all of this token's fees at the create, see feesAllShared), and the fee
+// payouts to the addresses it named. bound: 'at least' when a read of the dev's or a shareholder's
+// window was cut short or failed (more may exist), 'up to' when a pump.fun claim or payout can hold other
+// tokens' fees (devVaultMix, or any fee share payout), else 'exact'; mixed: both apply. inVerdictGroup:
+// the dev is in the group the verdict is about. null without a dev.
+export function devTakeOf(c, { devTraceFailed = false } = {}) {
+  const dev = c.dev;
+  if (!dev) return null;
+  const tradingNet = dev.trades?.netSol || 0;
+  const shared = feesAllShared(dev);
+  const claimsSol = shared ? 0 : sum(dev.feeClaims || [], x => x.sol || 0);
+  const shares = (dev.feeShares || []).filter(s => s.bps > 0);
+  const feeShareSol = sum(shares, s => sum(s.claims || [], x => x.sol || 0));
+  const short = devTraceFailed || dev.feeClaimsComplete === false || shares.some(s => s.read === false || s.complete === false || s.brokeOff);
+  const mix = (claimsSol > 0 && !!c.token?.isPump && devVaultMix(c).mixed) || feeShareSol > 0;
+  const main = c.groups?.[0] && c.groups[0].level !== 'weak' ? c.groups[0] : null;
+  return {
+    tradingNet: round(tradingNet, 4), claimsSol: round(claimsSol, 4), feeShareSol: round(feeShareSol, 4),
+    total: round(tradingNet + claimsSol + feeShareSol, 4),
+    bound: short ? 'at least' : mix ? 'up to' : 'exact',
+    ...(short && mix ? { mixed: true } : {}),
+    inVerdictGroup: !!(main && main.devIn && groupMatters(main)),
+  };
+}
+// A creator fee recipient apart from the dev whose transactions were read: { addr, sol, claims, firstT,
+// complete, tied } (tied: the address is one of a proven or likely group's addresses). null otherwise,
+// and null for a program account (an address off the curve, with no key: no one signs a claim for it;
+// see holderRewardsOf).
+export function feeRecipientOf(c) {
+  const dev = c.dev;
+  const r = dev?.feeRecipientSweep;
+  if (!dev || !dev.feeRecipient || dev.feeRecipient === dev.addr || !r || r.onCurve === false) return null;
+  const claims = r.feeClaims || [];
+  const tied = (c.groups || []).some(g => g.level !== 'weak' && (g.addresses || g.members || []).includes(dev.feeRecipient));
+  return { addr: dev.feeRecipient, sol: round(sum(claims, x => x.sol || 0), 4), claims: claims.length, firstT: claims[0]?.time ?? null, complete: !!r.complete, tied };
+}
+
+// A creator fee recipient that is a program account (off the curve, no key), such as the pump.fun
+// holder rewards account: what came to it (its fee transfers, signed by others) and what it paid out to
+// holders (DistributeFeeToHolders). { addr, sol, transfers, paidOutSol, payouts, firstT, complete }, or
+// null when the recipient is a wallet or was not read.
+export function holderRewardsOf(c) {
+  const dev = c.dev;
+  const r = dev?.feeRecipientSweep;
+  if (!dev || !dev.feeRecipient || dev.feeRecipient === dev.addr || !r || r.onCurve !== false) return null;
+  const claims = r.feeClaims || [];
+  const pay = r.holderPayouts || null;
+  return {
+    addr: dev.feeRecipient, sol: round(sum(claims, x => x.sol || 0), 4), transfers: claims.length,
+    paidOutSol: round(pay?.sol || 0, 4), payouts: pay?.n || 0, firstT: claims[0]?.time ?? null, complete: !!r.complete,
+  };
 }
 
 // Findings: each has a level, a sentence, the numbers it uses, and evidence links. Every clock time
@@ -891,12 +1246,13 @@ export function writeFindings(c) {
     // how many of its wallets sold in the crash, also when the dev is one of them and when none did:
     // the count the verdict uses, with its rule
     const k = g.crashSellers || 0;
-    if (k || market.drawdownPct >= 80) parts.push(`${k ? `${plural(k, 'wallet')} of the group` : `None of the ${fmtN(n)} wallets of the group`} sold in the crash. ${CRASH_SELLER_RULE}`);
+    if (!k && market.drawdownPct >= 80 && noCrashEvent(market)) parts.push(`No fall after the peak met the crash rules, so none of the ${fmtN(n)} wallets of the group counts as a crash seller. ${CRASH_SELLER_RULE}`);
+    else if (k || market.drawdownPct >= 80) parts.push(`${k ? `${plural(k, 'wallet')} of the group` : `None of the ${fmtN(n)} wallets of the group`} sold in the crash.${funnelText(g)} ${CRASH_SELLER_RULE}`);
     parts.push(`Why this level: ${g.why.join('; ')}.`);
     // the links between members first as evidence
     const glinks = caseLinks.filter(l => l.group === g.id).map((l, i) => ({ l, i })).sort((x, y) => (memberSet.has(y.l.a) && memberSet.has(y.l.b)) - (memberSet.has(x.l.a) && memberSet.has(x.l.b)) || x.i - y.i).map(x => x.l);
     add(g.level, 'operator_group', title, parts.join(' '),
-      { wallets: n, relayFundedWallets: g.relayFunded, fundedBeforeLaunchWallets: g.fundedBeforeLaunch, fundedInOneMinuteWallets: g.burst, medianLagToBuySec: g.medianLagToBuy, sourceWallets: srcs.length, links: linkTotal, crashSellerWallets: g.crashSellers ?? null },
+      { wallets: n, relayFundedWallets: g.relayFunded, fundedBeforeLaunchWallets: g.fundedBeforeLaunch, fundedInOneMinuteWallets: g.burst, medianLagToBuySec: g.medianLagToBuy, sourceWallets: srcs.length, links: linkTotal, crashSellerWallets: g.crashSellers ?? null, ...(g.funnel?.length ? { funnelWallets: new Set(g.funnel.map(f => f.from)).size } : {}) },
       [
         ...srcs.slice(0, 3).map(s => ({ label: 'funding source', addr: s.addr })),
         ...(srcs.length ? [] : [{ label: g.devIn ? 'dev wallet' : 'most linked wallet', addr: g.head }]),
@@ -916,21 +1272,62 @@ export function writeFindings(c) {
         ' Launch buyers that were not traced are not counted, so the share can be higher.',
         { peakEarlyPct: round(g.trading.peakEarlyPct, 2), heldAtMigrationPct: round(g.trading.heldAtMigrationPct, 2) }, [], g.id);
     }
+    // the verdict group's wallets that had sold out before the peak, when they made PRE_PEAK_EXIT_SOL or
+    // more on their trades (the label's pre-peak exit clause): what their own trades show
+    const pp = g.prePeak;
+    if (groupMatters(g) && prePeakClause(g) && market.peak?.t != null) {
+      const t = stamp();
+      const M = pp.members, k = pp.soldOut, all = k >= M;
+      // the sentence opens on the wallets (never on "Both", which reads as pointing back), and its first
+      // part is the memo's short lead word for word: "N of the M wallets of group G1 had sold out before the
+      // peak, for a net X SOL on their trades" (the peak time sits in brackets)
+      const who = all ? `${M === 2 ? 'The 2' : `All ${fmtN(M)}`} wallets of group ${g.id}` : `${fmtN(k)} of the ${fmtN(M)} wallets of group ${g.id}`;
+      const each = k === 1 ? 'it made its' : 'each made its';
+      const lag = pp.lastSellT != null ? market.peak.t - pp.lastSellT : null;
+      const byGroup = (pp.soldOutWallets || []).some(x => x.by === 'group');
+      add('fact', 'pre_peak_exit', all ? 'The group sold out before the peak' : 'Wallets of the group sold out before the peak',
+        `${who} had sold out before the peak (at ${t(market.peak.t)}), for a net ${sol2(pp.netSol)} SOL on ${k === 1 ? 'its' : 'their'} trades of this token in the window. ` +
+        `${sentence(each)} last sell before the peak and ${byGroup ? `at the peak the group's wallets together held under 1% of the most they had held together on their trades, and each wallet that sold more than it got is tied to another wallet of the group by a shared transaction or a token transfer (tokens can move between the wallets of one group, so the trades of one wallet do not show all it holds)` : `held under 1% of its own biggest holding at the peak, counting its trades and the token transfers between the group's wallets`}; ${k === 1 ? 'it' : 'they'} received ${sol2(pp.solOut)} SOL from sells against ${sol2(pp.solIn)} SOL spent on buys. ` +
+        (pp.transferCostSol > 0 ? `Part of the tokens ${k === 1 ? 'it' : 'they'} sold came by transfer from wallets of the group that had not sold out, which paid about ${sol2(pp.transferCostSol)} SOL for them; the net above does not subtract that. ` : '') +
+        (!all && pp.restNetSol != null ? `${M - k === 1 ? 'The other wallet of the group netted' : `The other ${fmtN(M - k)} wallets of the group netted`} ${sol2(pp.restNetSol)} SOL on ${M - k === 1 ? 'its' : 'their'} trades, so the group's net on its trades is ${sol2(pp.netSol + pp.restNetSol)} SOL. ` : '') +
+        (pp.tokPct > 100
+          ? `Before the peak the ${fmtN(M)} wallets of the group sold tokens equal to ${fmtPct(pp.tokPct)} of the supply in all, counting tokens bought back and sold again`
+          : `Before the peak the ${fmtN(M)} wallets of the group sold ${fmtPct(pp.tokPct)} of the supply`) +
+        (pp.lastSellT != null ? `; the last sell of the wallets that sold out was at ${t(pp.lastSellT)}, ${dur(Math.max(0, lag))} before the peak.` : '.'),
+        { wallets: M, soldOutWallets: k, ...(byGroup ? { soldOutByGroupHolding: (pp.soldOutWallets || []).filter(x => x.by === 'group').length } : {}), sellerWallets: pp.sellers, solIn: round(pp.solIn, 2), solOut: round(pp.solOut, 2), netSol: round(pp.netSol, 2), supplyPct: round(pp.tokPct, 2),
+          ...(pp.transferCostSol > 0 ? { transferCostSol: round(pp.transferCostSol, 2) } : {}),
+          ...(!all && pp.restNetSol != null ? { restNetSol: round(pp.restNetSol, 2), groupNetSol: round(pp.netSol + pp.restNetSol, 2) } : {}),
+          peakT: market.peak.t, ...(pp.lastSellT != null ? { lastSellT: pp.lastSellT, secondsBeforePeak: Math.max(0, lag) } : {}) },
+        (pp.soldOutWallets || []).filter(x => x.sig).slice(0, 6).map(x => ({ label: `last sell before the peak by ${x.w}`, sig: x.sig })), g.id);
+    }
   }
   // other proven or likely groups that had CRASH_SELLERS_MIN or more crash sellers: the verdict is about
   // the case's first group, and these are named so it never reads as the only group in the crash. Info:
   // the groups' own evidence is in their link findings; this finding only counts what they sold.
-  const otherCrash = main ? groups.filter(g => g !== main && g.level !== 'weak' && (g.crashSellers || 0) >= CRASH_SELLERS_MIN) : [];
-  if (otherCrash.length) {
+  const crashGroups = main ? groups.filter(g => g !== main && g.level !== 'weak' && (g.crashSellers || 0) >= CRASH_SELLERS_MIN) : [];
+  // groups tied only by bundles that show the same moment (sameMomentOnly) are named apart, not counted
+  const otherCrash = crashGroups.filter(g => !g.sameMomentOnly);
+  const momentOnly = crashGroups.filter(g => g.sameMomentOnly);
+  if (crashGroups.length) {
     const one = otherCrash.length === 1;
-    const desc = g => `group ${g.id} (${g.level}, ${plural(g.members.length, 'wallet')}), ${g.crashSellers >= g.members.length ? (g.members.length === 2 ? 'both' : `all ${fmtN(g.members.length)}`) : `${fmtN(g.crashSellers)} of them`}, with up to ${fmtPct(g.crashSharePct || 0)} of the selling in one fall of the crash`;
+    const funnelOnly = g => new Set((g.funnel || []).map(f => f.from)).size;
+    const desc = g => `group ${g.id} (${g.level}, ${plural(g.members.length, 'wallet')}), ${g.crashSellers >= g.members.length ? (g.members.length === 2 ? 'both' : `all ${fmtN(g.members.length)}`) : `${fmtN(g.crashSellers)} of them`}, with up to ${fmtPct(g.crashSharePct || 0)} of the selling in one fall of the crash${funnelOnly(g) ? `; ${fmtN(funnelOnly(g))} of its ${fmtN(g.crashSellers)} crash sellers count only through tokens they sent to a wallet of the group that sold them in the crash (${funnelClauses(g).join('; ')})` : ''}`;
     const shown = otherCrash.slice(0, 4);
-    add('info', 'other_crash_groups', one ? 'Another group sold in the crash' : 'Other groups sold in the crash',
-      `Besides group ${main.id}, ${one ? 'another group of tied wallets' : `${fmtN(otherCrash.length)} other groups of tied wallets`} had ${CRASH_SELLERS_MIN} or more wallets that sold in the crash: ${listing(shown.map(desc))}${otherCrash.length > shown.length ? `, and ${plural(otherCrash.length - shown.length, 'more group')}` : ''}. ` +
-      `${one ? 'It does not include' : 'None of them includes'} the dev, and no proven or likely tie joins ${one ? 'it' : 'them'} to group ${main.id}. ${CRASH_SELLER_RULE}`,
-      { groups: otherCrash.length, crashSellerWallets: sum(otherCrash, g => g.crashSellers || 0), wallets: sum(otherCrash, g => g.members.length) },
-      shown.map(g => ({ label: g.headKind === 'funder' ? `funding source of group ${g.id}` : `wallet of group ${g.id}`, addr: g.head })),
-      one ? otherCrash[0].id : null);
+    const counted = otherCrash.length
+      ? `Besides group ${main.id}, ${one ? 'another group of tied wallets' : `${fmtN(otherCrash.length)} other groups of tied wallets`} had ${CRASH_SELLERS_MIN} or more wallets that sold in the crash: ${listing(shown.map(desc))}${otherCrash.length > shown.length ? `, and ${plural(otherCrash.length - shown.length, 'more group')}` : ''}. ` +
+        `${one ? 'It does not include' : 'None of them includes'} the dev, and no proven or likely tie joins ${one ? 'it' : 'them'} to group ${main.id}. `
+      : '';
+    const apart = momentOnly.length
+      ? `${otherCrash.length ? 'Not counted with them' : `Besides group ${main.id}`}: ${listing(momentOnly.slice(0, 4).map(g => `group ${g.id} (${plural(g.members.length, 'wallet')}, ${fmtN(g.crashSellers)} crash sellers)`))}${momentOnly.length > 4 ? `, and ${plural(momentOnly.length - 4, 'more group')}` : ''}, ${momentOnly.length === 1 ? 'whose only ties are' : 'whose only ties are'} Jito bundles that a busy or unknown tipper or a launch sniper may have put together around other people's transactions, with no funding source in common; ${momentOnly.length === 1 ? 'it shows' : 'they show'} only that ${momentOnly.length === 1 ? 'its' : 'their'} transactions were sent at the same moment. `
+      : '';
+    const allShown = [...shown, ...momentOnly.slice(0, 4)];
+    add('info', 'other_crash_groups', otherCrash.length === 0 ? (momentOnly.length === 1 ? 'Another group sold in the crash, tied only by the same moment' : 'Other groups sold in the crash, tied only by the same moment') : one ? 'Another group sold in the crash' : 'Other groups sold in the crash',
+      `${counted}${apart}${CRASH_SELLER_RULE}`,
+      { groups: otherCrash.length, crashSellerWallets: sum(otherCrash, g => g.crashSellers || 0), wallets: sum(otherCrash, g => g.members.length),
+        ...(momentOnly.length ? { sameMomentGroups: momentOnly.length } : {}),
+        ...(sum(otherCrash, funnelOnly) ? { funnelOnlyWallets: sum(otherCrash, funnelOnly) } : {}) },
+      allShown.map(g => ({ label: g.headKind === 'funder' ? `funding source of group ${g.id}` : `wallet of group ${g.id}`, addr: g.head })),
+      crashGroups.length === 1 ? crashGroups[0].id : null);
   }
   // one finding per kind of link: what ties the wallets, with the transactions
   const kinds = [...new Set(caseLinks.map(l => l.kind))].sort((a, b) => (LINK_KINDS.indexOf(a) + 1 || 99) - (LINK_KINDS.indexOf(b) + 1 || 99) || (a < b ? -1 : 1));
@@ -1065,12 +1462,16 @@ export function writeFindings(c) {
         : `Its busiest second held ${fmtUsd(bs.usd)} of selling by ${plural(bs.sellers, 'wallet')}, ${x}x the usual busiest seconds, but the price did not fall 20% across those seconds, so the dump rule did not count it.`);
     }
     if (cl.afterPeak === false) parts.push(`This came before the peak market cap at ${t(market.peak.t)}, so it is not the crash.`);
+    // a minute under the cliff floor: after the crash, not counted as a crash event
+    const late = cl.afterPeak !== false && cl.crashEvent === false;
+    if (late) parts.push(`This came after the crash: it sold ${fmtSol(cl.sol)}, under ${CLIFF_EVENT_PCT}% of the ${fmtSol(cl.biggestEventSol)} of the biggest crash event, so it is not counted as a crash event and none of its sellers counts as a crash seller for it.`);
     const tracedTop = cl.sellers.filter(s => s.traced).length;
-    add(cl.tie?.level || 'info', 'cliff_' + i, `Market cap fell ${fmtPct(cl.fallPct)} in one minute`, parts.join(' '),
+    add(late ? 'info' : cl.tie?.level || 'info', 'cliff_' + i, `Market cap fell ${fmtPct(cl.fallPct)} in one minute${late ? ', after the crash' : ''}`, parts.join(' '),
       { t: cl.t, fallPct: round(cl.fallPct, 2), mcapBefore: round(cl.fromMcap, 0), mcapAfter: round(cl.toMcap, 0), sellers: cl.sellersTotal, sol: round(cl.sol, 1), supplyPct: round(cl.tok / supply * 100, 2),
         buyers: cl.buyers, buySol: round(cl.buySol, 1), ...(top ? { biggestSellerSol: round(top.sol, 2), biggestSellerPct: round(share, 1) } : {}),
         ...(bs ? { busiestSecondUsd: round(bs.usd, 0), busiestSecondSellers: bs.sellers } : {}), usualUsd: round(cl.usualUsd, 0), ...(cl.timesUsual != null ? { timesUsualX: cl.timesUsual } : {}),
         groupSellers: cl.tie?.group ? cl.groupSellers[cl.tie.group] : Math.max(0, ...Object.values(cl.groupSellers || {})), tracedSellers: tracedTop, afterPeak: cl.afterPeak !== false,
+        ...(late ? { crashEvent: false, biggestEventSol: rSol(cl.biggestEventSol) } : {}),
         ...(rl.length ? { relayedSol: round(sum(rl, x => x.sol), 2) } : {}) },
       cl.sellers.map(s => ({ label: 'sell by ' + s.w, sig: s.sigs[0] })).filter(e => e.sig),
       cl.tie?.group || null);
@@ -1099,7 +1500,7 @@ export function writeFindings(c) {
     if (fall.tie?.group && fall.groupSellers?.[fall.tie.group] >= 2) parts.push(`${plural(fall.groupSellers[fall.tie.group], 'seller')} in that time belong to group ${fall.tie.group}.`);
     const st = fall.steepest;
     if (st && st.fallPct > 0) parts.push(`The steepest one-minute fall in that time was ${fmtPct(st.fallPct)}, from ${fmtUsd(st.fromMcap)} to ${fmtUsd(st.toMcap)} in the minute from ${t(st.t)}.`);
-    parts.push('No lasting burst of selling and none of the 3 steepest one-minute falls of 30% or more came at or after the peak, so no wallet counts as a crash seller in this fall.');
+    parts.push('No lasting burst of selling and none of the 3 steepest one-minute falls of 30% or more came at or after the peak: no fall after the peak met the crash rules, so no wallet counts as a crash seller.');
     add('info', 'fall_after_peak', `Market cap fell ${fmtPct(fall.fallPct)} after its peak`, parts.join(' '),
       { fromT: fall.fromT, toT: fall.toT, seconds: fall.seconds, fallPct: round(fall.fallPct, 2), mcapBefore: round(fall.fromMcap, 0), mcapAfter: round(fall.toMcap, 0),
         sellers: fall.sellersTotal, sellTrades: fall.trades, sol: round(fall.sol, 1), buyers: fall.buyers, buySol: round(fall.buySol, 1), ...(fall.buyTrades ? { buyTrades: fall.buyTrades } : {}),
@@ -1128,7 +1529,7 @@ export function writeFindings(c) {
     const later = dump ? market.bursts.find(b => b !== dump && b.afterPeak && !b.boughtBack && b.start > firstC.time) : null;
     // a function: its times come after the claim's own, the first time of the text, which names its day
     const after = () => (dump && firstC.time >= dump.end
-      ? (firstC.time - dump.end < 1 ? ', in the last second of the dump' : `, ${dur(firstC.time - dump.end)} after the dump`) +
+      ? (firstC.time - dump.end < 1 ? ', in the last second of the crash' : `, ${dur(firstC.time - dump.end)} after the crash`) +
         (later ? ` (the burst of selling at ${t(dump.start)}) and ${dur(later.start - firstC.time)} before the burst of selling at ${t(later.start)}` : '')
       : '');
     // what the dev sent out of a claim in the same transaction: passed on when it sent most of the claim
@@ -1161,15 +1562,30 @@ export function writeFindings(c) {
     const t = stamp();
     const r = dev.feeRecipientSweep;
     const claims = r?.feeClaims || [], tot = sum(claims, x => x.sol);
-    const lead = `CoinGecko lists ${dev.feeRecipient} as the creator fee recipient, a different wallet from the creator ${dev.addr}.`;
+    // a program account (off the curve, such as the pump.fun holder rewards account) has no key: no one
+    // claims for it; what came to it was sent by others, and it can pay out to the token's holders
+    const pda = r?.onCurve === false;
+    const pay = r?.holderPayouts || null;
+    const lead = pda
+      ? `CoinGecko lists ${dev.feeRecipient} as the creator fee recipient. It is a program account, not a wallet: it has no key, so no one signs a claim for it.`
+      : `CoinGecko lists ${dev.feeRecipient} as the creator fee recipient, a different wallet from the creator ${dev.addr}.`;
     let rest;
     if (!r) rest = ' Its transactions could not be read, so its fee claims are not known.';
+    else if (pda) {
+      const got = !claims.length ? (r.complete ? ` It received no creator fees in the window (${plural(r.txsChecked, 'transaction')} read).` : ` No creator fees reached it in the ${plural(r.txsChecked, 'transaction')} read, up to ${t(r.lastTime)}.`)
+        : ` It received ${r.complete ? '' : 'at least '}${fmtSol(tot)} of creator fees in ${plural(claims.length, 'transfer')} that other wallets signed, the first at ${t(claims[0].time)}.`;
+      const out = pay ? ` It paid out ${fmtSol(pay.sol)} to the token's holders in ${plural(pay.n, 'DistributeFeeToHolders transaction')}.` : '';
+      const upTo = claims.length && !r.complete ? ` Its transactions were read up to ${t(r.lastTime)}.` : '';
+      add('fact', 'fee_recipient', 'Creator fee recipient', lead + got + out + upTo,
+        { sol: round(tot, 2), transfers: claims.length, ...(pay ? { paidOutSol: round(pay.sol, 2), payouts: pay.n } : {}), complete: !!r.complete },
+        [{ label: 'fee recipient (program account)', addr: dev.feeRecipient }, ...claims.slice(0, 3).map(x => ({ label: 'fee transfer', sig: x.sig })), ...(pay ? [{ label: 'payout to holders', sig: pay.sig }] : [])]);
+    }
     else if (claims.length) rest = r.complete
       ? ` It claimed ${fmtSol(tot)} of creator fees ${claims.length > 1 ? `in ${claims.length} claims; the first at` : 'at'} ${t(claims[0].time)}.`
       : ` It claimed at least ${fmtSol(tot)} of creator fees in ${fmtN(claims.length)} or more claims; its transactions were read up to ${t(r.lastTime)}.`;
     else rest = r.complete ? ` It made no creator fee claim in the window (${plural(r.txsChecked, 'transaction')} read).` : ` No creator fee claim was found in the ${plural(r.txsChecked, 'transaction')} read, up to ${t(r.lastTime)}.`;
     const recipientNote = token.isPump ? ' On pump.fun one claim collects the creator fees of every token that names the wallet as its creator, so part of it can come from other tokens.' : '';
-    add('fact', 'fee_recipient', 'Creator fee recipient', lead + rest + (claims.length ? recipientNote : ''),
+    if (!pda) add('fact', 'fee_recipient', 'Creator fee recipient', lead + rest + (claims.length ? recipientNote : ''),
       { sol: round(tot, 2), claims: claims.length, complete: !!r?.complete },
       [{ label: 'fee recipient', addr: dev.feeRecipient }, ...claims.slice(0, 4).map(x => ({ label: 'fee claim', sig: x.sig }))]);
   }
@@ -1291,11 +1707,11 @@ export function writeFindings(c) {
       const unknownNote = launchKnown ? '' : `; what ${one ? 'it' : 'they'} held at launch is not known, because ${why}`;
       first.push(one
         ? (launchKnown
-          ? `Group ${ids[0]} is tied on chain, but it does not include the dev, fewer than ${CRASH_SELLERS_MIN} of its wallets sold in the crash, and it held under ${LAUNCH_SHARE_MIN}% of the supply at launch, so it does not explain the token's fall.`
-          : `Group ${ids[0]} is tied on chain, but it does not include the dev and fewer than ${CRASH_SELLERS_MIN} of its wallets sold in the crash, so it does not explain the token's fall${unknownNote}.`)
+          ? `Group ${ids[0]} is tied on chain, but it does not include the dev, fewer than ${CRASH_SELLERS_MIN} of its wallets sold in the crash, and it held under ${LAUNCH_SHARE_MIN}% of the supply at launch, so it does not meet the rules for a group behind the token's fall.`
+          : `Group ${ids[0]} is tied on chain, but it does not include the dev and fewer than ${CRASH_SELLERS_MIN} of its wallets sold in the crash, so it does not meet the rules for a group behind the token's fall${unknownNote}.`)
         : (launchKnown
-          ? `Groups ${listing(ids)} are tied on chain, but none of them includes the dev, has ${CRASH_SELLERS_MIN} or more wallets that sold in the crash, or held ${LAUNCH_SHARE_MIN}% or more of the supply at launch, so they do not explain the token's fall.`
-          : `Groups ${listing(ids)} are tied on chain, but none of them includes the dev or has ${CRASH_SELLERS_MIN} or more wallets that sold in the crash, so they do not explain the token's fall${unknownNote}.`));
+          ? `Groups ${listing(ids)} are tied on chain, but none of them includes the dev, has ${CRASH_SELLERS_MIN} or more wallets that sold in the crash, or held ${LAUNCH_SHARE_MIN}% or more of the supply at launch, so they do not meet the rules for a group behind the token's fall.`
+          : `Groups ${listing(ids)} are tied on chain, but none of them includes the dev or has ${CRASH_SELLERS_MIN} or more wallets that sold in the crash, so they do not meet the rules for a group behind the token's fall${unknownNote}.`));
       const sold = strong.filter(g => (g.crashSellers || 0) > 0);
       if (sold.length) first.push(`${listing(sold.map(g => `${plural(g.crashSellers, 'wallet')} of group ${g.id}`))} sold in the crash.`);
     }
@@ -1349,19 +1765,26 @@ export function signalTie(c) {
   const bigOf = g => { const m = new Set(g.members); return d.sellers.filter(s => m.has(s.w) && !isRelayer(s.w) && bigSell(s)).length; };
   const bigNote = g => (g.trading.burstSells[di].wallets >= CRASH_SELLERS_MIN ? ` (${fmtN(bigOf(g))} of them for ${CRASH_SELL_MIN_SOL} SOL or $${CRASH_SELL_MIN_USD} or more)` : '');
   const more = inBurst.length > 2 ? ` and ${plural(inBurst.length - 2, 'more group')} ${inBurst.length - 2 === 1 ? 'holds' : 'hold'} others` : '';
-  const fewer = `fewer than the ${CRASH_SELLERS_MIN} crash sellers that make a group explain the crash`;
+  // the share of the burst's SOL the named groups sold, so "fewer than the 3 crash sellers" never reads
+  // as a small part of the selling
+  const namedSol = sum(inBurst.slice(0, 2), x => x.bs.sol || 0);
+  const solPct = d.sol > 0 ? fmtPct(namedSol / d.sol * 100) : null;
+  const fewer = `fewer than the ${CRASH_SELLERS_MIN} crash sellers the rule needs${solPct ? ` (${solPct} of its SOL)` : ''}`;
+  // in the burst's finding "its" would point at the group: the burst is named
+  const fewerText = `fewer than the ${CRASH_SELLERS_MIN} crash sellers the rule needs${solPct ? ` (${solPct} of the burst's SOL)` : ''}`;
   // the label is short (the finding gives the rule in full): "group G1 (likely) holds 2 of its 15 sellers,
-  // with 27.99 of its 35.67 SOL, too few to explain the crash (funding found for 2 of the 15)"
+  // with 27.99 of its 35.67 SOL, fewer than the 3 crash sellers the rule needs (78.5% of its SOL)
+  // (funding found for 2 of the 15)"
   const bare = x => fmtSol(x).replace(/ SOL$/, '');
   const foundOf = `funding found for ${found === 0 ? 'none' : fmtN(found)} of the ${fmtN(n)}`;
   const label = inBurst.length
-    ? `${listing(inBurst.slice(0, 2).map(({ g, bs }) => `group ${g.id} (${g.level}) holds ${bs.wallets === 1 ? 'one' : fmtN(bs.wallets)} of its ${fmtN(n)} sellers${bigNote(g)}, with ${bare(bs.sol)} of its ${fmtSol(d.sol)}`))}${more}, too few to explain the crash (${foundOf})`
+    ? `${listing(inBurst.slice(0, 2).map(({ g, bs }) => `group ${g.id} (${g.level}) holds ${bs.wallets === 1 ? 'one' : fmtN(bs.wallets)} of its ${fmtN(n)} sellers${bigNote(g)}, with ${bare(bs.sol)} of its ${fmtSol(d.sol)}`))}${more}, ${fewer} (${foundOf})`
     : `no link found among its ${fmtN(n)} sellers (${foundOf})`;
   const foundText = `funding was found for ${found === 0 ? 'none' : fmtN(found)} of the ${fmtN(n)}`;
   const text = inBurst.length
-    ? `${sentence(listing(inBurst.slice(0, 2).map(({ g, bs }) => `group ${g.id} (${g.level}) holds ${fmtN(bs.wallets)} of these ${fmtN(n)} sellers${bigNote(g)}, with ${fmtSol(bs.sol)} of the ${fmtSol(d.sol)}`)))}${more}, ${fewer}; ${foundText}.`
+    ? `${sentence(listing(inBurst.slice(0, 2).map(({ g, bs }) => `group ${g.id} (${g.level}) holds ${fmtN(bs.wallets)} of these ${fmtN(n)} sellers${bigNote(g)}, with ${fmtSol(bs.sol)} of the ${fmtSol(d.sol)}`)))}${more}, ${fewerText}; ${foundText}.`
     : `No link was found among these sellers: none of them belongs to a proven or likely group, and ${foundText}.`;
-  return { d, di, found, inBurst, label, text };
+  return { d, di, found, inBurst, label, text, groupSolPct: d.sol > 0 ? round(namedSol / d.sol * 100, 2) : null };
 }
 
 // The verdict. Proven and likely come from the case's first group when it includes the dev or
@@ -1371,6 +1794,24 @@ export function signalTie(c) {
 // else is none. Bursts before the peak and bursts that were bought back never count.
 // whether the case's main group sets the verdict (it includes the dev or mattered to the token)
 const groupMatters = main => !!main && !!(main.devIn || (main.material ?? (main.roleCount?.dumper || 0) >= CRASH_SELLERS_MIN));
+// whether no fall after the peak met the crash rules (no counted burst and no counted cliff), so no
+// wallet can count as a crash seller; not known (false) for a market that lists no cliffs (a case
+// written before cliffs were kept)
+export const noCrashEvent = market => !!market && Array.isArray(market.bursts) && Array.isArray(market.cliffs) && crashEventList(market).length === 0;
+export const NO_CRASH_EVENT_CLAUSE = 'no fall after the peak met the crash rules, so none of them counts as a crash seller';
+// The pre-peak exit clause of the label: the verdict group's wallets that had sold out before the peak
+// (prePeak, see prePeakOf), when their net on their own trades of this token was PRE_PEAK_EXIT_SOL or
+// more. The amount has 2 decimals and thousands separators. null when it does not apply.
+export const PRE_PEAK_EXIT_SOL = 10;
+export const sol2 = x => Number(x).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export function prePeakClause(g) {
+  const p = g?.prePeak;
+  if (!p || !(p.soldOut >= 1) || !(p.netSol >= PRE_PEAK_EXIT_SOL)) return null;
+  const M = p.members ?? g.members?.length ?? 0;
+  return p.soldOut >= M
+    ? `the group's ${fmtN(M)} wallets had all sold out before the peak, for a net ${sol2(p.netSol)} SOL on their trades`
+    : `${fmtN(p.soldOut)} of the group's ${fmtN(M)} wallets had sold out before the peak, for a net ${sol2(p.netSol)} SOL on their trades`;
+}
 export function verdictFor(c) {
   const main = c.groups[0] && c.groups[0].level !== 'weak' ? c.groups[0] : null;
   const crashed = c.market.drawdownPct >= 80;
@@ -1385,14 +1826,22 @@ export function verdictFor(c) {
     // the dev's group, when it is no coordinated rug: whether its wallets sold in the crash, so a proven
     // tie is never read as a proven dump ("; none of them sold in the crash")
     const share = main.crashSharePct ?? 100;
-    const devCrash = !crashed ? '' : crash === 0 ? '; none of them sold in the crash'
+    // a crash in which no fall after the peak met the crash rules: nobody can count as a crash seller,
+    // which the label says instead of "none of them sold in the crash"
+    const devCrash = !crashed ? '' : crash === 0 ? (noCrashEvent(c.market) ? `; ${NO_CRASH_EVENT_CLAUSE}` : '; none of them sold in the crash')
       : `; ${ofThem(crash)} sold in the crash${share < CRASH_SHARE_MIN ? `, under ${CRASH_SHARE_MIN}% of the selling in each of its falls` : ''}`;
+    // the group's wallets that had sold out before the peak, when they made PRE_PEAK_EXIT_SOL or more on
+    // their trades: right after the sold clause (or the head), before the other groups
+    const exit = prePeakClause(main);
+    const exitPart = exit ? `; ${exit}` : '';
     // other proven or likely groups with CRASH_SELLERS_MIN or more crash sellers (see other_crash_groups):
     // the label never reads as if this group were the only one in the crash
-    const otherCrash = crashed ? (c.groups || []).filter(g => g !== main && g.level !== 'weak' && (g.crashSellers || 0) >= CRASH_SELLERS_MIN) : [];
+    // a group whose only ties are bundles that show only the same moment (sameMomentOnly) is not
+    // counted here: the other_crash_groups finding names it apart
+    const otherCrash = crashed ? (c.groups || []).filter(g => g !== main && g.level !== 'weak' && !g.sameMomentOnly && (g.crashSellers || 0) >= CRASH_SELLERS_MIN) : [];
     const also = !otherCrash.length ? '' : otherCrash.length === 1 ? `; another group of tied wallets had ${fmtN(otherCrash[0].crashSellers)} crash sellers`
       : `; ${fmtN(otherCrash.length)} other groups of tied wallets had ${CRASH_SELLERS_MIN} or more crash sellers each`;
-    const out = (level, label) => ({ level, label: label + also, crashed });
+    const out = (level, label) => ({ level, label: label + exitPart + also, crashed });
     if (main.level === 'proven') {
       if (main.devIn && crash >= 1 && share >= CRASH_SHARE_MIN) return out('proven', `Coordinated rug: the dev and ${others} are one operator, and ${ofThem(crash)} sold in the crash`);
       if (main.devIn) return out('proven', `The dev and ${others} are one operator${devCrash}`);

@@ -177,8 +177,11 @@ function caseStamp(item, opts = {}) {
 function cardVerdict(item, cls) {
   const text = String((item && item.verdict && item.verdict.label) || '');
   const p = L.verdictParts(text);
-  return [h('p', { class: cls, title: p.rest.length ? text : null }, p.head),
-    ...L.cardNotes(item).map(line => h('p', { class: 'card-note' }, line))];
+  const notes = L.cardNotes(item);
+  // the headline ends with a full stop when lines follow it, so it never runs into the first one
+  const head = notes.length && p.head && !/[.!?]$/.test(p.head) ? `${p.head}.` : p.head;
+  return [h('p', { class: cls, title: p.rest.length ? text : null }, head),
+    ...notes.map(line => h('p', { class: 'card-note' }, line))];
 }
 
 // a sortable table: sortable headers are buttons with aria-sort and an arrow; the first column sticks
@@ -357,6 +360,8 @@ function renderGrid(grid, filters, list, legend) {
   const keys = ['proven', 'likely', 'signal', 'none', 'inconclusive', 'notcrash'];
   const label = { proven: 'Proven', likely: 'Likely', signal: 'Signal', none: 'No group', inconclusive: 'Inconclusive', notcrash: 'Not a crash' };
   const ties = L.caseStats(list).ties;
+  // the grid order (L.sortCases): cases whose group is named as the cause of the crash before the ties
+  const sorted = L.sortCases(list);
   if (legend) { legend.textContent = L.STAMP_HELP.tie; legend.hidden = !(ties.proven || ties.likely); }
   let cur = 'all';
   const draw = () => {
@@ -364,7 +369,7 @@ function renderGrid(grid, filters, list, legend) {
       h('button', { type: 'button', 'aria-pressed': String(cur === 'all'), onclick: () => { cur = 'all'; draw(); } }, `All (${list.length})`),
       ...keys.filter(k => list.some(c => keyOf(c) === k)).map(k => h('button', { type: 'button', 'aria-pressed': String(cur === k), title: L.STAMP_HELP[k] || null, onclick: () => { cur = k; draw(); } },
         h('i', { class: `mk mk-${k}`, 'aria-hidden': 'true' }), `${label[k]} (${list.filter(c => keyOf(c) === k).length}${ties[k] ? `, ${fmtNum(ties[k])} ${ties[k] === 1 ? 'tie' : 'ties'}` : ''})`)));
-    grid.replaceChildren(...(cur === 'all' ? list : list.filter(c => keyOf(c) === cur)).map(caseCard));
+    grid.replaceChildren(...(cur === 'all' ? sorted : sorted.filter(c => keyOf(c) === cur)).map(caseCard));
   };
   draw();
 }
@@ -380,7 +385,7 @@ async function renderHeroCase(box, item, tk, fail) {
   const nums = [];
   if (g) nums.push(['Operator wallets', fmtNum((g.members || []).length)]);
   // "up to" as a small prefix above the amount, as in the tiles, so the amount never wraps on a phone
-  if (g && L.isFiniteNumber(g.totalTakeSol)) nums.push(['Group take', fmtSol(g.totalTakeSol), L.feeUpperBound(c, g) ? 'up to' : null]);
+  if (g && L.isFiniteNumber(g.totalTakeSol)) nums.push(['Group take', fmtSol(g.totalTakeSol), (L.takeBound(c, g) || {}).word || null]);
   if (L.isFiniteNumber(c.market && c.market.drawdownPct)) nums.push(['Fall from peak', fmtPct(c.market.drawdownPct)]);
   const exhibits = L.heroExhibits(c, 3);
   const peak = c.market && c.market.peak;
@@ -473,6 +478,7 @@ function renderCase(c, raw, tk) {
   $app.replaceChildren(h('div', { class: 'case-page' }, nav, h('div', { class: 'case-main' }, parts.map(p => p[2]))));
   watchSections(nav, parts);
   loadSeals(c, raw, sealSec, nav, tk);
+  loadDerived(c, tk);
 }
 
 function caseNav(parts) {
@@ -505,10 +511,24 @@ function caseHeader(c) {
     inWindow ? `Token created ${L.utcStampS(launchT)}` : null,
   ].filter(Boolean);
   const notes = [];
-  // a tie: one line first, in ink, says what its stamp commits to (in place of the level's line and of
+  // a tie: one line, in ink, says what its stamp commits to (in place of the level's line and of
   // crashNote, whose count it carries when the label does not say how many sold)
   const tie = L.tieNote(c);
   if (tie) notes.push(h('p', { class: 'verdict-note tie-def' }, tie));
+  // a red stamp whose group with the dev had 1 or 2 crash sellers: why it is not a tie
+  const share = L.shareNote(c);
+  if (share) notes.push(h('p', { class: 'verdict-note crash-note' }, share));
+  // the side group that made the most, when it made more than the verdict's group
+  const earner = L.sideGroupLine(L.topEarner(c));
+  if (earner) notes.push(h('p', { class: 'verdict-note earner' }, earner));
+  // the verdict's group sold out before the peak: the full numbers, once, right under the headline
+  // (a label clause says it short)
+  const pre = L.prePeakNote(c);
+  // a fall the crash rules do not count: an earlier crash before a higher peak, or no counted fall at all
+  const early = L.earlierCrashNote(c);
+  if (early) notes.push(h('p', { class: 'verdict-note' }, early));
+  const nce = L.noCrashEventNote(c);
+  if (nce) notes.push(h('p', { class: 'verdict-note' }, nce));
   if (v.level === 'inconclusive') {
     const tf = L.traceFailureText(c.dataQuality);
     notes.push(h('p', { class: 'verdict-note' }, `The agent could not finish enough wallet traces to decide${tf ? `: ${tf}` : ''}. The verdict stays open until those traces succeed.`));
@@ -534,9 +554,87 @@ function caseHeader(c) {
     // the stamp sits in a fixed column at the top, so every headline starts at the same place
     h('div', { class: 'verdict' }, h('div', { class: 'verdict-mark' }, caseStamp(c)), h('div', { class: 'verdict-text' },
       h('p', { class: 'verdict-label' }, vp.head),
-      L.verdictDetails(label).map(d => h('p', { class: 'verdict-detail' }, d.lead ? h('span', { class: 'vd-lead' }, d.lead) : null, d.text)),
+      pre ? h('p', { class: 'verdict-detail pre-peak' }, richText(pre, rolesOf(c))) : null,
+      L.headerDetails(c).map(d => h('p', { class: `verdict-detail${d.lead ? ' burst-line' : ''}` }, d.lead ? h('span', { class: 'vd-lead' }, d.lead) : null, L.withGroupNets(d.text, L.sideGroupNets(c)))),
       notes)),
+    sideSummary(c),
+    // filled by loadDerived when the server knows other cases that share this case's wallets
+    h('div', { class: 'recurring', hidden: true }),
+    coverageBlock(c),
     h('ul', { class: 'case-meta' }, meta.map(m => h('li', {}, m))));
+}
+
+// The other tied groups that matter (L.sideGroupRows): what each made of the crash selling, what it held
+// at launch and its own result. A share of the selling or a profit is not a tie to the dev, and the
+// table never calls a group an insider.
+function sideSummary(c) {
+  const side = L.sideGroupRows(c);
+  if (!side.length) return null;
+  const hasOp = !!L.operatorGroup(c);
+  // the verdict's own group comes first, marked, so its share of the crash selling and its net can be read
+  // against the others'
+  const own = L.verdictGroupRow(c);
+  const rows = own ? [own, ...side] : side;
+  // a case file from before the crash shares were written has no values for those two columns: no column
+  const shares = rows.some(r => L.isFiniteNumber(r.crashShareAllPct));
+  const falls = rows.some(r => r.maxFall);
+  // the tie column only when the other groups differ in it; otherwise the note says it once
+  const tieSame = side.every(r => !r.devIn);
+  const sameTag = r => (r.sameMoment ? [' ', h('span', { class: 'tag same-moment', title: `This group is ${L.SAME_MOMENT_TEXT}.` }, 'same-moment bundles only')] : null);
+  const groupCell = r => [r.id || '', ' ', badge(r.level), r.verdict ? [' ', h('span', { class: 'tag verdict-tag' }, "verdict's group")] : null, sameTag(r)];
+  const table = sortableTable([
+    { label: 'Group', cell: groupCell, sort: r => Number(String(r.id || '').replace(/\D/g, '')) || null },
+    { label: 'Wallets', num: true, cell: r => fmtNum(r.size), sort: r => r.size },
+    tieSame ? null : { label: 'Tie to the dev', wrap: true, cell: r => (r.verdict ? (r.devIn ? 'includes the dev' : '') : L.sideTieText(r)) },
+    shares ? { label: 'Share of all crash selling', num: true, cell: r => fmtPct(r.crashShareAllPct) ?? '', sort: r => r.crashShareAllPct } : null,
+    falls ? { label: 'Largest share of one fall', wrap: true, cell: r => (r.maxFall ? h('span', { title: r.maxFall.t ? L.utcStampS(r.maxFall.t) : null }, L.maxFallText(r.maxFall)) : ''), sort: r => (r.maxFall ? r.maxFall.pct : null) } : null,
+    { label: 'Held at launch', num: true, cell: r => fmtPct(r.peakEarlyPct) ?? '', sort: r => r.peakEarlyPct },
+    // the window is named in the note above the table
+    { label: 'Net on its SOL trades', num: true, cell: r => (L.isFiniteNumber(r.netSol) ? L.fmtSolSigned(r.netSol) : ''), sort: r => r.netSol },
+  ].filter(Boolean), rows, { label: hasOp ? 'Other tied groups that stand out' : 'Tied groups that stand out' });
+  table.classList.add('side-table');
+  // on a phone each group is one line instead of a table the reader has to scroll sideways
+  const list = h('ul', { class: 'plain side-list' }, rows.map(r => h('li', { class: r.verdict ? 'verdict-row' : null }, L.sideRowText(r), sameTag(r))));
+  // the verdict's own row is in the table too, so the note speaks of the other groups only
+  const tieNote = tieSame ? ` No proven or likely link joins ${hasOp ? 'the other groups' : 'them'} to the dev among the wallets traced.` : '';
+  return h('div', { class: 'side-summary' },
+    h('h3', {}, hasOp ? 'Other tied groups that stand out' : 'Tied groups that stand out'),
+    h('p', { class: 'note' }, `Listed for 10% or more of all crash selling, 25% or more of a big fall, a net of 20 SOL or more${hasOp ? " above the verdict group's" : ''}, or 10% or more of the supply at launch; nets are on their SOL trades in this window.${tieNote} `,
+      h('button', { type: 'button', class: 'linkish', onclick: () => goSection('method') }, 'Method')),
+    table, list);
+}
+
+// What the crash seller counts may miss: selling by wallets that were not traced, the sellers whose
+// funding was not found, and sellers that sold more tokens than they bought
+function coverageBlock(c) {
+  // sellers whose extra tokens came from a wallet of their own group are explained: one line that opens
+  const over = L.oversoldSplit(c);
+  const items = [...L.untracedBurstNotes(c), L.fundingFoundNote(c), ...over.other].filter(Boolean);
+  if (!items.length && !over.summary) return null;
+  const roles = rolesOf(c);
+  const folded = over.summary ? h('li', {}, h('details', { class: 'fold' }, h('summary', {}, over.summary),
+    h('ul', { class: 'plain' }, over.grouped.map(x => h('li', {}, richText(x, roles)))))) : null;
+  return h('div', { class: 'coverage' },
+    h('h3', {}, 'What the crash seller counts may miss'),
+    h('ul', { class: 'plain' }, items.map(x => h('li', {}, richText(x, roles))), folded));
+}
+
+// Derived from the other saved cases by the server (not sealed): the dev wallet or 2 or more group
+// wallets of this case seen in other cases. The static demo has no such route, so it is not asked.
+async function loadDerived(c, tk) {
+  await statusReady;
+  if (stale(tk) || isDemo()) return;
+  let d;
+  try { d = await api(`/api/cases/${c.mint}/derived`); } catch { return; }
+  if (stale(tk) || !d) return;
+  const chips = L.recurringChips(d.recurring);
+  const box = document.querySelector('#sec-verdict .recurring');
+  if (!box || !chips.length) return;
+  box.replaceChildren(
+    h('h3', {}, 'Seen in other cases'),
+    h('p', { class: 'rec-chips' }, chips.map(x => h('a', { class: 'chip rec-chip', href: `/case/${x.mint}`, 'data-nav': '' }, x.text))),
+    h('p', { class: 'note' }, d.recurringNote || L.RECURRING_NOTE));
+  box.hidden = false;
 }
 
 // Seal strip
@@ -684,7 +782,9 @@ function tilesSection(c) {
   return section('numbers', 'Key numbers', h('div', { class: 'tiles' }, tiles.map(t => h('div', { class: `card tile${t.estimate ? ' estimate' : ''}` },
     h('div', { class: 'tile-k' }, h('span', {}, t.label), t.level ? badge(t.level) : null),
     h('div', { class: 'tile-v' }, t.prefix ? h('span', { class: 'tile-pre' }, `${t.prefix} `) : null, t.value),
-    t.sub ? h('div', { class: 'tile-s' }, t.sub) : null))));
+    t.sub ? h('div', { class: 'tile-s' }, t.sub) : null,
+    // a line under the tile (a creator fee recipient the take does not count), its address in full
+    t.note ? h('div', { class: 'tile-note' }, richText(t.note, rolesOf(c))) : null))));
 }
 
 // Timeline
@@ -724,7 +824,8 @@ function findingCard(c, f, n, cliff, findingNo) {
     h('header', { class: 'finding-head' }, h('span', { class: 'exhibit' }, `Exhibit ${n}`), badge(lv), f.group ? h('span', { class: 'tag' }, `group ${f.group}`) : null),
     h('h3', {}, f.title || f.id),
     // "finding dump_0" in the engine's text reads "exhibit 7" and jumps there
-    f.text ? h('p', { class: 'rich' }, richText(f.text, rolesOf(c), { findingNo, onFinding: id => jumpTo(`f-${id}`) })) : null,
+    // a side group the text names carries its own result after its name (not in the exhibit of what the group made)
+    f.text ? h('p', { class: 'rich' }, richText(L.withGroupNets(f.text, L.sideGroupNets(c), { skip: f.id === 'group_pnl' ? f.group || null : null }), rolesOf(c), { findingNo, onFinding: id => jumpTo(`f-${id}`) })) : null,
     cliff ? cliffBlock(c, cliff, f.text) : null,
     ev,
     src ? h('div', { class: 'evidence source' }, h('p', { class: 'ev-title' }, 'Source'),
@@ -791,6 +892,11 @@ function moneySection(c) {
   const linkGroup = g && L.funderSummary(g).kind === 'link';
   if (g) parts.push(h('div', { class: 'card' }, h('div', { class: 'card-head' }, h('h3', {}, linkGroup ? `How group ${g.id} is tied and what it made` : `The money loop of group ${g.id}`), badge(g.level)), moneyFlow(c, g)));
   if (side.length) parts.push(sideBlock(c, side, !!g));
+  // group wallets counted as crash sellers because a wallet of their group sold their tokens in the crash
+  const funnels = L.funnelLines(c);
+  if (funnels.length) parts.push(h('div', { class: 'card funnels' }, h('h3', {}, 'Crash sellers counted through a token funnel'),
+    h('p', { class: 'note' }, 'A group wallet that sent this token to a wallet of its group, which then sold it in the crash, counts as a crash seller of the group.'),
+    h('ul', { class: 'plain' }, funnels.map(x => h('li', {}, richText(x, rolesOf(c)))))));
   if (weak.length) parts.push(weakBlock(c, weak, !!g || side.length > 0));
   if (!parts.length) parts.push(h('div', { class: 'card' }, h('p', { class: 'muted' }, Object.keys(c.wallets || {}).length
     ? 'No two traced wallets shared a funding source.'
@@ -871,6 +977,7 @@ function tiesSection(c) {
     blocks.push(h('div', { class: 'card tie-block bundle' },
       h('h3', {}, b.source === 'jito' ? 'Jito bundle' : 'Transactions placed next to each other', L.isFiniteNumber(b.slot) ? h('span', { class: 'count' }, `slot ${fmtNum(b.slot)}`) : null),
       b.id ? h('p', { class: 'small' }, 'Bundle id ', h('span', { class: 'mono hash' }, b.id)) : null,
+      L.bundleCrossText(b) ? h('p', { class: 'small' }, richText(L.bundleCrossText(b), rolesOf(c))) : null,
       Array.isArray(b.tippers) && b.tippers.length ? h('p', { class: 'small' }, 'Tip paid by ', b.tippers.map((a, i) => [i ? ', ' : '', acct(a)])) : null,
       sortableTable([
         { label: 'Order', num: true, cell: x => fmtNum(x.index) ?? '' },

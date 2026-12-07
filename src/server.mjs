@@ -3,7 +3,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { config, ROOT } from './config.mjs';
+import { config, ROOT, dirs } from './config.mjs';
 import { isAddress, getUsage } from './util.mjs';
 import { listCases, loadCase } from './engine/investigate.mjs';
 import { enqueue, getJob, publicJob, queueState, activeJob, restoreJobs } from './jobs.mjs';
@@ -11,6 +11,7 @@ import { rpcMode } from './solana.mjs';
 import { startWatcher, watchState } from './watch.mjs';
 import { listSeals, readSnapshot, readSealTx, retryPending, sealingEnabled, isSignature } from './seal.mjs';
 import { agentStatus } from './agent.mjs';
+import { listFacts, sortCases, recurringEntry, recurringFor, derivedNotes, investigatedAt, RECURRING_NOTE } from '../public/lib.js';
 
 const PUBLIC = path.join(ROOT, 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.webp': 'image/webp', '.jpg': 'image/jpeg' };
@@ -97,6 +98,49 @@ setInterval(() => { const now = Date.now(); for (const [ip, list] of sealReads) 
 let streams = 0;
 const MAX_STREAMS = 300;
 
+// What the server derives from the saved case files, next to them and never inside them (a seal hashes
+// the case file's bytes, so /api/cases/<mint> stays exactly as on disk): the facts a case card shows
+// (public/lib.js listFacts), the notes an agent reads, and each case's wallets for the index of wallets
+// that recur across cases. Cached per file by size and modification time.
+const derivedCache = new Map();
+function derivedOf(mint) {
+  if (!isAddress(mint)) return null;
+  let st;
+  try { st = fs.statSync(path.join(dirs.cases, mint + '.json')); } catch { derivedCache.delete(mint); return null; }
+  const key = `${st.size}:${st.mtimeMs}`;
+  const hit = derivedCache.get(mint);
+  if (hit && hit.key === key) return hit;
+  const c = loadCase(mint);
+  if (!c) return null;
+  let d;
+  // when the case was first investigated (its first run), so a card shows the date its case page shows
+  const when = investigatedAt(c);
+  try { d = { key, facts: listFacts(c), notes: derivedNotes(c), entry: recurringEntry(c), investigatedAt: when }; }
+  catch (e) { console.error('derived notes failed for', mint, e && e.message); d = { key, facts: {}, notes: [], entry: recurringEntry(c), investigatedAt: when }; }
+  derivedCache.set(mint, d);
+  return d;
+}
+const savedMints = () => { try { return fs.readdirSync(dirs.cases).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)).filter(isAddress); } catch { return []; } };
+// the case list in the home grid's order, each item with the facts its card shows and when the case was
+// first investigated (a re-run keeps that date)
+function caseList() {
+  const list = listCases();
+  for (const item of list) {
+    const d = derivedOf(item.mint);
+    if (d && d.facts && Object.keys(d.facts).length) item.facts = d.facts;
+    if (d && Number.isFinite(d.investigatedAt)) item.investigatedAt = d.investigatedAt;
+  }
+  return sortCases(list);
+}
+// the derived answer for one case: its notes, and the other saved cases that share its dev wallet or 2 or
+// more wallets of one of its proven or likely groups
+function derivedAnswer(mint) {
+  const d = derivedOf(mint);
+  if (!d) return null;
+  const entries = savedMints().filter(m => m !== mint).map(m => derivedOf(m)?.entry).filter(Boolean);
+  return { mint, sealed: false, about: 'Derived by this server from the saved case files; not part of the sealed evidence.', notes: d.notes, recurring: recurringFor(d.entry, entries), recurringNote: RECURRING_NOTE };
+}
+
 async function handle(req, res) {
   let url;
   try { url = new URL(req.url, 'http://x'); } catch { return send(res, 400, { error: 'Bad request' }); }
@@ -106,9 +150,15 @@ async function handle(req, res) {
     const u = getUsage();
     return send(res, 200, { rpcMode: rpcMode(), month: u.month, coingeckoCalls: u.cg, coingeckoCap: config.cgMonthlyCap, rpcCalls: u.rpc, heliusCredits: u.credits, queue: queueState(), watch: watchState(), memo: config.anthropicKey ? 'claude' : 'template' });
   }
-  if (p === '/api/cases' && req.method === 'GET') return send(res, 200, listCases());
+  if (p === '/api/cases' && req.method === 'GET') return send(res, 200, caseList());
   if (p === '/api/agent' && req.method === 'GET') return send(res, 200, await agentStatus());
-  let s = p.match(/^\/api\/cases\/([^/]+)\/seals$/);
+  let s = p.match(/^\/api\/cases\/([^/]+)\/derived$/);
+  if (s) {
+    if (!isAddress(s[1])) return send(res, 400, { error: 'That is not a Solana token address' });
+    const d = derivedAnswer(s[1]);
+    return d ? send(res, 200, d) : send(res, 404, { error: 'No case for this token yet' });
+  }
+  s = p.match(/^\/api\/cases\/([^/]+)\/seals$/);
   if (s) {
     if (!isAddress(s[1])) return send(res, 400, { error: 'That is not a Solana token address' });
     return send(res, 200, listSeals(s[1]));
@@ -176,7 +226,7 @@ async function handle(req, res) {
     const on = e => { write(e); if (e.stage === 'complete' || e.stage === 'error') res.end(); };
     job.ev.on('event', on);
     const ping = setInterval(() => res.write(': ping\n\n'), 15000);
-    res.on('close', () => { streams--; job.ev.off('event', on); clearInterval(ping); });
+    res.on('close', () => { streams -= 1; job.ev.off('event', on); clearInterval(ping); });
     return;
   }
   if (p.startsWith('/api/')) return send(res, 404, { error: 'Not found' });
