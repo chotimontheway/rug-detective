@@ -2,16 +2,21 @@
 // recording of anybody's, so there is nothing to license. 90 beats a minute in A minor, one bar per
 // 80 frames of the film. Its turns sit on the film's scenes (video/timeline.mjs):
 //
-//   title     a pad and a sparse pluck
-//   problem   a soft pulse; at the crash a low hit and falling bells, then a rise
-//   paste     the groove starts, the small sounds of typing and the click
-//   progress  sixteenths: the agent at work
+//   title     one bar: a pad and a pluck
+//   problem   a soft pulse; at the crash a low hit and falling bells, then the pulse again
+//   paste     the groove starts under the agent at work; a tick for the paste, a blip for the click
+//   progress  sixteenths: the saved run log
 //   verdict   a hit, the full beat
-//   chart     the full beat until the cursor reaches the dump: a hit and a bar of silence
+//   chart     the full beat, which drops out two beats before the cursor reaches the dump: a hit,
+//             then a bar with no drums and no bass
 //   findings  a steady groove under the reading
 //   flow      the full beat again
+//   memo      a calm groove under the reading
+//   seal      a lighter groove, the click, and a chime when the Verify result shows up
 //   plato     a breakdown: pad and bells, no drums
+//   twin      the breakdown goes on, then a rise
 //   agent     the beat builds back
+//   mcp       the full beat with sixteenths
 //   outro     everything at once, then the chord rings out
 //
 // The instruments and the mix come from the Own the Sky intro (constellation/video/music.mjs).
@@ -71,7 +76,7 @@ export function renderMusic() {
     return 0;
   };
 
-  // ------------------------------------------------------------------ the instruments
+  // The instruments
 
   function kick(t0, amp = 1) {
     const i0 = at(t0), n = at(0.45);
@@ -212,7 +217,7 @@ export function renderMusic() {
     }
   }
 
-  // ------------------------------------------------------------------ the piece
+  // The piece
 
   const CHORDS = {
     Am: { bass: 45, pad: [52, 57, 60, 64], arp: [45, 52, 57, 60, 64, 67, 69, 72] },
@@ -223,13 +228,16 @@ export function renderMusic() {
     E: { bass: 40, pad: [52, 56, 59, 64], arp: [40, 47, 52, 56, 59, 64, 68, 71] },
   };
   const PROG = {
-    title: ['Am', 'Am', 'F', 'F'], problem: ['Am', 'F', 'Dm', 'E'], paste: ['Am', 'F', 'C'], progress: ['G', 'Am', 'F', 'E'],
-    verdict: ['Am', 'F', 'C', 'G'], chart: ['Am', 'F', 'C', 'E', 'E'], findings: ['Am', 'F', 'C', 'G', 'Am', 'F', 'C', 'G'],
-    flow: ['Am', 'F', 'C', 'G'], wallets: ['Am', 'F', 'E'], plato: ['F', 'C', 'Dm', 'E'], agent: ['Am', 'F', 'C', 'G', 'Am', 'E'],
-    outro: ['Am', 'F', 'C', 'G', 'Am'],
+    title: ['Am'], problem: ['Am', 'Dm', 'E'], paste: ['Am', 'F', 'C', 'G'], progress: ['F', 'E'],
+    verdict: ['Am', 'F', 'C', 'G'], chart: ['Am', 'F', 'C', 'E', 'E'], findings: ['Am', 'F', 'C', 'G', 'Am', 'F', 'E'],
+    flow: ['Am', 'F', 'C'], memo: ['Am', 'F', 'C', 'G'], seal: ['F', 'G', 'C', 'G', 'Am', 'E'], plato: ['F', 'C', 'Dm', 'E'],
+    twin: ['F', 'C', 'E'], agent: ['Am', 'F', 'C', 'G', 'Am', 'F', 'C', 'G', 'E'], mcp: ['Am', 'F', 'C', 'G'], outro: ['Am', 'F', 'C', 'Am'],
   };
   const chordOf = [], partOf = [], barIn = [];
-  for (const s of SCENES) for (let k = 0; k < s.bars; k++) { chordOf.push(PROG[s.id][k]); partOf.push(s.id); barIn.push(k); }
+  for (const s of SCENES) {
+    if (!PROG[s.id] || PROG[s.id].length !== s.bars) throw new Error(`the music has no chords for every bar of the scene ${s.id}`);
+    for (let k = 0; k < s.bars; k++) { chordOf.push(PROG[s.id][k]); partOf.push(s.id); barIn.push(k); }
+  }
   const P16 = [0, 2, 4, 2, 5, 4, 2, 4, 6, 4, 2, 4, 5, 4, 7, 4];
   const P8 = [0, 2, 4, 5, 6, 5, 4, 2];
 
@@ -259,15 +267,17 @@ export function renderMusic() {
     const T = b * BAR, ch = CHORDS[chordOf[b]], p = partOf[b], k = barIn[b];
     switch (p) {
       case 'title':
-        P8.forEach((n, s) => (s % 2 === 0 || k >= 2) && pluck(T + s * 2 * STEP, ch.arp[n], 0.26 + 0.06 * k, 0.25 + 0.08 * k));
-        if (k >= 2) bassNote(T, ch.bass, BAR * 0.9, 0.35);
+        P8.forEach((n, s) => pluck(T + s * 2 * STEP, ch.arp[n], s % 2 ? 0.26 : 0.34, 0.35));
+        bassNote(T, ch.bass, BAR * 0.9, 0.35);
         break;
-      case 'problem':
-        if (k !== 2) { kick(T, 0.6); kick(T + 2 * BEAT, 0.5); for (let q = 0; q < 4; q++) hat(T + (q + 0.5) * BEAT, 0.25); }
-        if (k !== 2) P8.forEach((n, s) => pluck(T + s * 2 * STEP, ch.arp[n], s % 2 ? 0.36 : 0.48, 0.45));
-        bassNote(T, ch.bass, k === 2 ? BAR : BAR * 0.45, k === 2 ? 0.5 : 0.7);
-        if (k === 2) [7, 6, 4, 2].forEach((n, q) => bell(T + q * BEAT, ch.arp[n], 0.6 - q * 0.08, 0.9, 0.12));
+      case 'problem': {
+        const crash = k === scene('problem').cue;
+        if (!crash) { kick(T, 0.6); kick(T + 2 * BEAT, 0.5); for (let q = 0; q < 4; q++) hat(T + (q + 0.5) * BEAT, 0.25); }
+        if (!crash) P8.forEach((n, s) => pluck(T + s * 2 * STEP, ch.arp[n], s % 2 ? 0.36 : 0.48, 0.45));
+        bassNote(T, ch.bass, crash ? BAR : BAR * 0.45, crash ? 0.5 : 0.7);
+        if (crash) [7, 6, 4, 2].forEach((n, q) => bell(T + q * BEAT, ch.arp[n], 0.6 - q * 0.08, 0.9, 0.12));
         break;
+      }
       case 'paste':
         fourKicks(T, 0.7);
         for (let q = 0; q < 4; q++) hat(T + (q + 0.5) * BEAT, 0.3);
@@ -279,18 +289,48 @@ export function renderMusic() {
         sixteenHats(T, false);
         groove(T, ch.bass, 0.9);
         P16.forEach((n, s) => pluck(T + s * STEP, ch.arp[n], s % 4 ? 0.4 : 0.55, 0.6 + 0.06 * k));
-        if (k === 3) claps(T, 0.7);
+        if (k === scene('progress').bars - 1) claps(T, 0.7);
         break;
-      case 'verdict': case 'flow': case 'wallets':
+      case 'verdict': case 'flow':
         fourKicks(T, 0.9);
         claps(T, 0.8);
         sixteenHats(T, p !== 'verdict');
         groove(T, ch.bass);
         P16.forEach((n, s) => pluck(T + s * STEP, ch.arp[n], s % 4 ? 0.42 : 0.58, 0.78));
         break;
+      case 'seal':
+        if (k < 2) { kick(T, 0.7); kick(T + 2 * BEAT, 0.6); for (let q = 0; q < 4; q++) hat(T + (q + 0.5) * BEAT, 0.28); groove(T, ch.bass, 0.7); P8.forEach((n, s) => pluck(T + s * 2 * STEP, ch.arp[n], s % 2 ? 0.36 : 0.46, 0.5)); }
+        else {
+          // the Verify result: a rising chime, then the beat comes back in full
+          if (k === 2) [2, 4, 5, 7].forEach((n, q) => bell(T + q * 2 * STEP, ch.arp[n] + 12, 0.5 - q * 0.04, 0.8, 0.12));
+          fourKicks(T, 0.85); claps(T, 0.7); sixteenHats(T, k >= 4); groove(T, ch.bass, 0.9);
+          P16.forEach((n, s) => pluck(T + s * STEP, ch.arp[n], s % 4 ? 0.4 : 0.54, 0.7));
+        }
+        break;
+      case 'memo':
+        kick(T, 0.7); kick(T + 2 * BEAT, 0.6);
+        for (let q = 0; q < 4; q++) hat(T + (q + 0.5) * BEAT, 0.28);
+        groove(T, ch.bass, 0.7);
+        P8.forEach((n, s) => pluck(T + s * 2 * STEP, ch.arp[n], s % 2 ? 0.36 : 0.46, 0.5));
+        break;
+      case 'mcp':
+        fourKicks(T, 0.85);
+        claps(T, 0.75);
+        sixteenHats(T, k >= 2);
+        groove(T, ch.bass, 0.95);
+        P16.forEach((n, s) => pluck(T + s * STEP, ch.arp[n], s % 4 ? 0.42 : 0.56, 0.72 + 0.04 * k));
+        break;
       case 'chart':
-        if (k < 3) { fourKicks(T, 0.9); claps(T, 0.8); sixteenHats(T, true); groove(T, ch.bass); P16.forEach((n, s) => pluck(T + s * STEP, ch.arp[n], s % 4 ? 0.42 : 0.58, 0.8)); }
-        if (k === 3) { bassNote(T, ch.bass, BAR * 0.95, 0.55); [7, 5, 4, 1].forEach((n, q) => bell(T + q * BEAT, ch.arp[n], 0.5 - q * 0.07, 0.9, 0.12)); }
+        if (k < 2) { fourKicks(T, 0.9); claps(T, 0.8); sixteenHats(T, true); groove(T, ch.bass); P16.forEach((n, s) => pluck(T + s * STEP, ch.arp[n], s % 4 ? 0.42 : 0.58, 0.8)); }
+        // the bar before the dump: the beat for two beats, then only the plucks, thinning out
+        if (k === 2) {
+          kick(T, 0.9); kick(T + BEAT, 0.9); clap(T + BEAT, 0.8);
+          for (let s = 0; s < 8; s++) hat(T + s * STEP, s % 4 === 2 ? 0.4 : 0.14);
+          for (const s of [2, 6]) bassNote(T + s * STEP, ch.bass, 0.2);
+          P16.forEach((n, s) => pluck(T + s * STEP, ch.arp[n], (s % 4 ? 0.42 : 0.58) * (s < 8 ? 1 : 0.55 - (s - 8) * 0.05), 0.8));
+        }
+        // the dump: the hit alone, then falling bells with no drums and no bass
+        if (k === 3) [7, 5, 4, 1].forEach((n, q) => bell(T + (q + 1) * BEAT, ch.arp[n], 0.42 - q * 0.07, 0.9, 0.12));
         if (k === 4) { kick(T, 0.7); kick(T + 2 * BEAT, 0.7); for (let q = 0; q < 8; q++) hat(T + q * 2 * STEP, q % 2 ? 0.3 : 0.14); bassNote(T, ch.bass, BAR * 0.45, 0.7); P8.forEach((n, s) => pluck(T + s * 2 * STEP, ch.arp[n], 0.42, 0.5)); }
         break;
       case 'findings':
@@ -299,20 +339,21 @@ export function renderMusic() {
         if (k % 2) for (let q = 0; q < 4; q++) hat(T + q * BEAT + STEP, 0.12);
         groove(T, ch.bass, 0.8);
         P8.forEach((n, s) => pluck(T + s * 2 * STEP, ch.arp[n], s % 2 ? 0.38 : 0.5, 0.55));
-        if (k === 7) claps(T, 0.6);
+        if (k === 6) claps(T, 0.6);
         break;
-      case 'plato':
+      case 'plato': case 'twin':
         bassNote(T, ch.bass, BAR * 0.95, 0.4);
         [4, 5, 6, 7].forEach((n, q) => bell(T + q * BEAT, ch.arp[n], 0.5 - q * 0.05, 0.9, 0.1));
-        if (k >= 2) P8.forEach((n, s) => s % 2 === 0 && pluck(T + s * 2 * STEP, ch.arp[n], 0.3, 0.3));
+        if (k >= 2 || p === 'twin') P8.forEach((n, s) => s % 2 === 0 && pluck(T + s * 2 * STEP, ch.arp[n], 0.3, 0.3));
+        if (p === 'twin' && k === 2) for (let q = 0; q < 8; q++) hat(T + q * 2 * STEP, 0.08 + q * 0.03);
         break;
       case 'agent':
         if (k < 2) { kick(T, 0.7); kick(T + 2 * BEAT, 0.6); for (let q = 0; q < 4; q++) hat(T + (q + 0.5) * BEAT, 0.28); groove(T, ch.bass, 0.7); P8.forEach((n, s) => pluck(T + s * 2 * STEP, ch.arp[n], 0.45, 0.5)); }
         else { fourKicks(T, 0.85); claps(T, k >= 4 ? 0.8 : 0.6); sixteenHats(T, k >= 4); groove(T, ch.bass, 0.9); P16.forEach((n, s) => pluck(T + s * STEP, ch.arp[n], s % 4 ? 0.42 : 0.56, 0.7 + 0.04 * k)); }
         break;
       case 'outro':
-        if (k < 2) { fourKicks(T, 0.95); claps(T, 0.85); sixteenHats(T, k === 1); groove(T, ch.bass); P16.forEach((n, s) => pluck(T + s * STEP, ch.arp[n] + (k === 1 && s % 4 === 3 ? 12 : 0), s % 4 === 0 ? 0.6 : 0.45, 0.9)); }
-        else if (k < 4) { bassNote(T, ch.bass, BAR * 0.9, 0.5); P8.forEach((n, s) => pluck(T + s * 2 * STEP, ch.arp[n], 0.34 - 0.04 * (k - 2), 0.4)); }
+        if (k < 2) { fourKicks(T, k ? 0.8 : 0.95); claps(T, k ? 0.7 : 0.85); sixteenHats(T, !k); groove(T, ch.bass, k ? 0.85 : 1); P16.forEach((n, s) => pluck(T + s * STEP, ch.arp[n] + (k === 1 && s % 4 === 3 ? 12 : 0), s % 4 === 0 ? 0.6 : 0.45, 0.9 - 0.15 * k)); }
+        else if (k < 3) { bassNote(T, ch.bass, BAR * 0.9, 0.5); P8.forEach((n, s) => pluck(T + s * 2 * STEP, ch.arp[n], 0.34, 0.4)); }
         else { bassNote(T, ch.bass, BAR * 0.95, 0.6); [7, 4, 2, 0].forEach((n, q) => pluck(T + q * BEAT, ch.arp[n], 0.32 - q * 0.05, 0.4, 0.3)); bell(T, 81, 0.5, 1.2, 0.14); }
         break;
     }
@@ -321,33 +362,36 @@ export function renderMusic() {
   // What the picture does, made heard (times from video/timeline.mjs).
   const t = id => scene(id).start;
   const f2s = f => f / FPS;
-  riser(t('problem') - BAR * 0.9, t('problem'), 0.25);
+  riser(t('problem') - BAR * 0.8, t('problem'), 0.22);
   impact(cueAt('problem'), 0.75, 0.6); // the crash on the card
   riser(t('paste') - BAR, t('paste'), 0.3);
-  for (let fr = MOMENTS.pasteTyping[0]; fr < MOMENTS.pasteTyping[1]; fr += 3) tick(t('paste') + f2s(fr), 0.14 + rand() * 0.06, rand() * 0.6 - 0.3);
+  tick(t('paste') + f2s(MOMENTS.pasteFocus), 0.22, -0.1);
+  tick(t('paste') + f2s(MOMENTS.pastePaste), 0.3, 0.1); tick(t('paste') + f2s(MOMENTS.pastePaste) + 0.05, 0.24, 0.15);
   blip(t('paste') + f2s(MOMENTS.pasteClick), 700, 1400, 0.09, 0.07);
   riser(t('verdict') - BAR, t('verdict'), 0.5);
   impact(t('verdict'), 0.85);
-  impact(cueAt('chart'), 0.95, 1.1); // the dump
-  blip(t('wallets') + f2s(MOMENTS.walletsClick), 700, 1400, 0.09, 0.06);
+  blip(t('seal') + f2s(MOMENTS.sealClick), 700, 1400, 0.09, 0.07);
+  impact(cueAt('seal'), 0.35, 0.3); // the Verify result
+  impact(cueAt('chart'), 1.15, 1.25); // the dump
   impact(t('plato'), 0.4, 0.3);
+  riser(t('agent') - BAR, t('agent'), 0.35);
   riser(t('outro') - BAR, t('outro'), 0.55);
   impact(t('outro'), 1);
   kick(t('outro'), 0.9);
 
-  // ------------------------------------------------------------------ the mix
+  // The mix
 
-  const quiet = new Set(['title', 'plato']);
+  const quiet = new Set(['title', 'plato', 'twin']);
   const padCut = s => {
     const b = Math.min(BARS - 1, Math.floor(s / BAR));
     const p = partOf[b];
     if (p === 'title') return 700 + (s / t('problem')) * 900;
-    if (p === 'plato') return 1000;
+    if (p === 'plato' || p === 'twin') return 1000;
     if (p === 'chart' && barIn[b] === 3) return 1100;
     if (p === 'outro' && barIn[b] >= 2) return 3200 * Math.pow(0.3, Math.max(0, s - (DURATION - 4)) / 4);
-    return quiet.has(p) ? 1200 : p === 'problem' || p === 'findings' ? 2000 : 3400;
+    return quiet.has(p) ? 1200 : p === 'problem' || p === 'findings' || p === 'memo' ? 2000 : 3400;
   };
-  const padGain = s => { const p = partOf[Math.min(BARS - 1, Math.floor(s / BAR))]; return p === 'title' || p === 'plato' ? 1.5 : p === 'problem' ? 1.25 : 1.0; };
+  const padGain = s => { const p = partOf[Math.min(BARS - 1, Math.floor(s / BAR))]; return p === 'title' || p === 'plato' || p === 'twin' ? 1.5 : p === 'problem' ? 1.25 : 1.0; };
   {
     const fl = new Filter(), fr = new Filter(), thinL = new Filter(170, 0.7), thinR = new Filter(170, 0.7);
     for (let i = 0; i < len; i++) {

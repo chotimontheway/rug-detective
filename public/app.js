@@ -159,7 +159,7 @@ const solscanToken = m => `https://solscan.io/token/${m}`;
 const geckoToken = m => `https://www.geckoterminal.com/solana/tokens/${m}`;
 function demoNote() {
   return h('div', { class: 'card demo-note' },
-    h('p', {}, h('b', {}, 'Public demo. '), 'This site serves the cases the agent has already investigated. A new investigation takes about 2 minutes with a Helius key (30 to 100 minutes on public RPC), so new investigations, watch mode and the MCP server run on the self-hosted version: ',
+    h('p', {}, h('b', {}, 'Public demo. '), 'This site serves the cases the agent has already investigated. A new investigation takes about 4 to 6 minutes with a Helius key (30 to 100 minutes on public RPC), so new investigations, watch mode and the MCP server run on the self-hosted version: ',
       extLink(L.REPO, 'source and setup on GitHub'), '.'));
 }
 
@@ -447,7 +447,7 @@ function noCase(mint, err) {
   document.title = 'No case yet | Rug Detective';
   const body = err.status === 404
     ? [h('h1', {}, 'There is no case for this token yet'), h('p', { class: 'mono mint' }, mint),
-      h('p', { class: 'muted' }, 'The agent can investigate it now. With a Helius key a case takes about 2 minutes (30 to 100 minutes on public RPC).'),
+      h('p', { class: 'muted' }, 'The agent can investigate it now. With a Helius key a case takes about 4 to 6 minutes (30 to 100 minutes on public RPC).'),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => startInvestigation(mint) }, 'Investigate this token'), h('a', { class: 'btn ghost', href: '/', 'data-nav': '' }, 'Back to cases'))]
     : [h('h1', {}, 'This case could not be opened'), h('p', { class: 'error' }, err.message), h('a', { href: '/', 'data-nav': '' }, 'Back to cases')];
   $app.replaceChildren(h('section', { class: 'card empty' }, body));

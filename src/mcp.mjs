@@ -21,7 +21,7 @@ export function caseSummary(c) {
     `Verdict: ${c.verdict.label} [${c.verdict.level}]`,
     `Peak market cap $${Math.round(c.market.peak.mcap)}; fell ${c.market.drawdownPct?.toFixed(1)}% from the peak. Trades analysed: ${c.window.trades} over ${c.window.hours} h.`,
     '',
-    'Findings (each with on-chain evidence):',
+    'Findings (with their on-chain evidence where they have it):',
   ];
   for (const f of c.findings) {
     lines.push(`- [${f.level}] ${f.title}: ${f.text}`);
