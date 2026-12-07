@@ -4,6 +4,8 @@
 
 **Live site:** https://rug-detective-weld.vercel.app
 
+**Demo video (2 min 48 s):** https://youtu.be/38KrqxjqHns
+
 - **What it does.** Paste a Solana token address. Rug Detective pulls every trade of the token from the CoinGecko API (including the trades CoinGecko hides as anomalous), finds the crash, traces on Solana who paid the dev, the launch buyers and the crash sellers and where their SOL went afterwards, and groups the wallets by on-chain ties. The result is a case file with a verdict, numbered exhibits and a short memo built only from those exhibits.
 - **Why it can be checked.** Every tie is graded by fixed rules: proven only for ties made by the wallets' own signed transactions (two wallets signing one transaction, SOL sent out through a relay and back again, a token transfer its sender signed), likely for funding patterns and weaker ties. Every tie and on-chain fact links to its transaction (totals such as a group's trading result or the supply it held are summed from the window's trades), and each case file is sealed on Solana mainnet as a memo transaction that a script with no install and no key can check.
 - **It works by itself.** 22 of the 26 saved cases were opened by the agent on its own (`"source": "watch"` in the case file). In watch mode it finds freshly crashed pump.fun pools through CoinGecko, opens the one with the steepest heavy-volume minute, logs why it picked or skipped every pool, and seals the finished case.
@@ -510,6 +512,8 @@ Caps the 26 case files hit:
 | ![The QTERM case on a phone: the verdict card with the PROVEN stamp, the pre-peak line, the other groups with crash sellers named, and the side list of tied groups](docs/screenshots/mobile.png) | |
 
 ## Demo film
+
+Watch it: https://youtu.be/38KrqxjqHns
 
 `node video/render.mjs` makes the demo film, `dist/video/rug-detective-demo.mp4` (1920 by 1080, 30 frames a second, 2 min 48 s, H.264 with AAC sound). It runs the real app on a local port and films it frame by frame in a headless Chrome or Edge: `video/director.js` moves a camera over the app's pages and draws the cursor and captions, `video/cards.js` draws the title, problem, MCP and closing scenes, and the music is made by code (`video/music.mjs`, no samples) on the same clock (`video/timeline.mjs`, 90 beats a minute, 63 bars). The numbers on screen come from the saved cases and seal files, the watch log, the run log of the pup case (`data/pup-run.log`, replayed faster than it ran), a read of the live site's `/api/agent` and `/api/status`, and real calls to the MCP server. It needs `npm install`, ffmpeg on the PATH, and Chrome or Edge at their usual Windows install paths. The film itself is not stored in this repository (`dist/` is ignored).
 
